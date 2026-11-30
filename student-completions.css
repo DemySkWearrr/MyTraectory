@@ -1,0 +1,8 @@
+.student-completion-tabs {display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 12px}
+.student-completion-tabs button {text-align:left;white-space:normal}
+.student-completion-panel[hidden] {display:none}
+.student-completion-work {margin:6px 0;padding:8px 10px;border:1px solid currentColor;border-color:color-mix(in srgb,currentColor 18%,transparent);border-radius:10px}
+.student-completion-work summary {cursor:pointer;font-weight:650;overflow-wrap:anywhere}
+.student-completion-body {padding:4px 0}
+.student-completion-body pre {max-width:100%;max-height:28rem;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0;padding:10px;background:color-mix(in srgb,currentColor 7%,transparent);border-radius:8px}
+.student-completion-feedback {white-space:pre-wrap;overflow-wrap:anywhere}

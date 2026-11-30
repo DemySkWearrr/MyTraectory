@@ -539,6 +539,8 @@ body>header,body>main,body>footer{position:relative;z-index:1}
 }
 </style>
 <link rel="stylesheet" href="assignment-review.css">
+<link rel="stylesheet" href="graded-blocks.css">
+<link rel="stylesheet" href="student-completions.css">
 <link rel="stylesheet" href="deadlines.css">
 </head>
 <body>
@@ -825,11 +827,11 @@ body>header,body>main,body>footer{position:relative;z-index:1}
           <input type="file" id="reviewCsv" accept=".csv,text/csv">
           <button class="secondary" id="reviewClearArchive" type="button" disabled>Закрыть архив</button>
         </div>
-        <p class="small" role="status" id="reviewNotice"></p>
+        <p class="small" role="status" id="reviewNotice" tabindex="-1"></p>
         <div class="review-filters">
           <div><label for="reviewClass">Класс</label><select id="reviewClass"><option value="all">Все классы</option></select></div>
           <div><label for="reviewTask">Задание</label><select id="reviewTask"><option value="all">Все задания</option></select></div>
-          <div><label for="reviewFilter">Статус</label><select id="reviewFilter"><option value="all">Все статусы</option><option value="todo">Ждут проверки</option><option value="pending_review">На проверке</option><option value="legacy">Без оценки</option><option value="correct">Зачтено</option><option value="incorrect">На доработку</option></select></div>
+          <div><label for="reviewFilter">Статус</label><select id="reviewFilter"><option value="todo" selected>Ждут проверки</option><option value="all">Все статусы (история)</option><option value="pending_review">На проверке</option><option value="legacy">Без оценки</option><option value="correct">Зачтено</option><option value="incorrect">На доработку</option></select></div>
           <div><label for="reviewName">Ученик</label><input type="search" id="reviewName" placeholder="Имя или фамилия" autocomplete="off"></div>
         </div>
         <p class="small" id="reviewResultCount" aria-live="polite"></p>
@@ -863,6 +865,7 @@ body>header,body>main,body>footer{position:relative;z-index:1}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="assignment-review.js"></script>
+<script src="graded-blocks.js"></script>
 <script>
 "use strict";
 
@@ -7657,17 +7660,18 @@ ${guided11 ? guideTheory11(l) : `<h3>Подробная теория и объя
     <h3>После объяснения — основная практика</h3><p>${esc(user.studyLevel === 'advanced' && l.taskAdvanced ? l.taskAdvanced : l.taskBasic || l.task)}</p>
     ${SHOWCASE_STARTERS[track] ? `<p class="notice">Для курса есть готовый стартовый файл: открой «Витрину курсов» и нажми «Шаблон проекта». Он скачивается прямо с платформы.</p>` : ''}
     ${algIsAvailable(l) ? algMarkup(l) : ''}
+    ${mtBlockMarkup(l)}
     ${pager}
     <label for="answer">Твоё решение</label>
     <textarea id="answer" ${previewMode ? 'readonly' : ''} placeholder="${previewMode ? 'В демо сохранение отключено' : 'Вставь код или напиши ход решения...'}">${esc(answer)}</textarea>
     <div class="row" style="margin-top:12px">
       <button id="saveAnswer" ${previewMode ? 'disabled' : ''}>Сдать решение</button>
-      <button id="toggleDone" class="secondary" ${previewMode ? 'disabled' : ''}>${p.done ? "Отменить выполнение" : "Отметить выполненным"}</button>
+      <button id="toggleDone" class="secondary ${user.reviewEnabled || user.reviewLoadError ? 'hidden' : ''}" ${previewMode ? 'disabled' : ''}>${p.done ? "Отменить выполнение" : "Отметить выполненным"}</button>
     </div>
     <p id="message" class="small" role="status"></p>
     <p id="lessonReviewStatus" class="notice small" role="status" style="margin-top:10px" hidden></p>
     <button type="button" id="lessonReviewRefresh" class="secondary" hidden>Обновить проверку</button>
-    ${p.done ? '<p class="good">✓ Модуль выполнен и засчитан в прогресс.</p>' : ""}
+    <p id="lessonProgressCredit" class="good ${p.done ? '' : 'hidden'}">✓ Модуль выполнен и засчитан в прогресс.</p>
   `;
 
   if (guided11) initGuideTheory11(l);
@@ -7682,16 +7686,19 @@ ${guided11 ? guideTheory11(l) : `<h3>Подробная теория и объя
     const box=$('lessonReviewStatus');
     if(box)box.hidden=!box.textContent;
     const refresh=$('lessonReviewRefresh');
-    if(refresh)refresh.hidden=previewMode||!user.reviewEnabled;
+    if(refresh)refresh.hidden=previewMode||!(user.reviewEnabled||user.reviewLoadError);
+    $('toggleDone')?.classList.toggle('hidden',!!(user.reviewEnabled||user.reviewLoadError));
+    $('lessonProgressCredit')?.classList.toggle('hidden',!user.progress[reviewCourse]?.[l.id]?.done);
   };
   updateReview();
   $('lessonReviewRefresh').onclick=async e=>{
     const button=e.currentTarget,owner=user;if(previewMode||button.disabled)return;
     button.disabled=true;await reviewLoadOwn();
-    if(button.isConnected&&owner===user){updateReview();reviewOwnLabel('egeReviewStatus',reviewCourse,l.id,'ege_practice');}
+    if(button.isConnected&&owner===user){renderTrack();updateReview();reviewOwnLabel('egeReviewStatus',reviewCourse,l.id,'ege_practice');}
     button.disabled=false;
   };
   if (algIsAvailable(l)) algInitControls(l);
+  mtBlockInit(l);
   if (track === "extra_python_tasks") tbInitLab(l);
   if (GUIDED_LABS[l.id]) gdInitLab(l);
   $("lessonContent").querySelectorAll("[data-lesson-pager]").forEach(button => {
@@ -7720,7 +7727,7 @@ ${guided11 ? guideTheory11(l) : `<h3>Подробная теория и объя
       const grade=await submitLessonAnswer(reviewCourse,l,currentAnswer);
       if (message.isConnected) {
         message.textContent=grade ? "Решение отправлено." : "Решение сохранено в облаке; оценка пока недоступна.";
-        updateReview();
+        renderTrack();updateReview();
       }
     } catch (error) {
       console.error(error);
@@ -7731,7 +7738,7 @@ ${guided11 ? guideTheory11(l) : `<h3>Подробная теория и объя
   });
 
   $("toggleDone").addEventListener("click", async () => {
-    if (previewMode) return;
+    if (previewMode || user.reviewEnabled || user.reviewLoadError) return;
     const button = $("toggleDone");
     const wasDone = !!user.progress[track][l.id]?.done;
     const newDone = !wasDone;
@@ -8232,9 +8239,17 @@ async function renderTeacher() {
       points: rows.filter(row => row.completed).length * 10 // исторический счёт; текущий вычисляется по плану
     };
   });
+  const pupilById=new Map(cloudClassData.map(p=>[p.id,p]));
+  for(const grade of grades.value?.rows||[]){
+    const student=pupilById.get(grade.user_id);
+    if(!student||grade.kind!=='lesson'||grade.legacy_completion)continue;
+    reviewApplyProgress(student,grade);
+    const extra=student.extraProgress?.find(x=>x.course_id===grade.course_id&&x.lesson_id===grade.lesson_id);
+    if(extra)extra.completed=grade.status==='correct';
+  }
+  reviewAcceptTeacherRows(progress,showProgress,grades.value?.rows||[],!!grades.value?.available);
   renderTeacherView();
   renderElectiveGroupManager();
-  reviewAcceptTeacherRows(progress,showProgress,grades.value?.rows||[],!!grades.value?.available);
 }
 
 function exportCSV() {
@@ -9115,5 +9130,6 @@ initLessonNavigation();
 void restoreSession();
 </script>
 <script src="deadlines.js"></script>
+<script src="student-completions.js"></script>
 </body>
 </html>
