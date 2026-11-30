@@ -1,0 +1,17 @@
+.mt-deadline-teacher .mt-deadline-form {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px;align-items:end;margin:12px 0}
+.mt-deadline-teacher .mt-deadline-form.hidden {display:none}
+.mt-deadline-teacher .mt-deadline-form input,.mt-deadline-teacher .mt-deadline-form select {width:100%;min-width:0}
+.mt-deadline-lesson {grid-column:1/-1}
+.mt-deadline-submit {padding-bottom:0}
+.mt-deadline-student {margin:14px 0;padding:13px 16px;border:1px solid currentColor;border-color:color-mix(in srgb,currentColor 19%,transparent);border-radius:12px}
+.mt-deadline-student h2 {margin:0;font-size:1.1em}
+.mt-deadline-student h3 {margin:12px 0 4px;font-size:.92em}
+.mt-deadline-list {list-style:none;margin:0;padding:0}
+.mt-deadline-list li {display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;padding:9px 0}
+.mt-deadline-list li+li {border-top:1px solid color-mix(in srgb,currentColor 14%,transparent)}
+.mt-deadline-item {display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.mt-deadline-item time {font-size:.9em}
+.mt-deadline-overdue {font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.mt-deadline-actions {display:flex;flex-wrap:wrap;gap:8px}
+@media(max-width:700px){.mt-deadline-teacher .mt-deadline-form {grid-template-columns:repeat(2,minmax(0,1fr))}.mt-deadline-submit{grid-column:1/-1}}
+@media(max-width:420px){.mt-deadline-teacher .mt-deadline-form {grid-template-columns:1fr}.mt-deadline-student{padding:10px}}
