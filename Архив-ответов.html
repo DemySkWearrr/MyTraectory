@@ -1,0 +1,156 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Моя траектория · Архив ответов</title><style>.review-panel{display:grid;gap:12px;margin-block:14px}
+.review-panel[hidden],.review-panel .hidden{display:none!important}
+.review-panel .review-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.review-toolbar [aria-pressed=true]{outline:2px solid currentColor;outline-offset:-3px}
+.review-filters{display:grid;grid-template-columns:1fr minmax(0,1.8fr) 1fr 1.25fr;gap:10px}
+.review-filters select,.review-filters input{width:100%;min-width:0}
+.review-card{border:1px solid var(--line,#cfd8e3);border-radius:12px;margin:6px 0;min-width:0}
+.review-card>summary{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px;cursor:pointer}
+.review-card>summary small{display:block;margin-top:3px}
+.review-card>summary strong,.review-body{overflow-wrap:anywhere}
+.review-card .review-body{padding:0 12px 12px}
+.review-body pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:60vh;overflow:auto}
+.review-feedback{width:100%;min-height:60px}
+.review-status{display:inline-block;flex-shrink:0;max-width:42%;padding:4px 8px;border-radius:12px;background:#eef2f6;color:#29415a;font-weight:600;font-size:.83rem}
+.review-status[data-state=correct]{background:#e8f6ed;color:#155637}
+.review-status[data-state=incorrect]{background:#fbece9;color:#842d20}
+.review-status[data-state=pending_review]{background:#fff4d5;color:#6f490c}
+.review-pagination{display:flex;align-items:center;justify-content:center;gap:10px}
+#reviewNotice,#reviewResultCount{margin:0}
+@media(max-width:680px){.review-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.review-card>summary{align-items:flex-start}.review-filters label{font-size:.9rem}}
+@media(max-width:370px){.review-filters{grid-template-columns:minmax(0,1fr)}}
+
+:root{font:16px system-ui,sans-serif;color:#18283d;background:#f4f7fb;--line:#cfd8e3}
+*{box-sizing:border-box}body{margin:0}main{max-width:960px;padding:20px;margin:0 auto}
+.review-panel{background:white;border:1px solid var(--line);border-radius:18px;padding:clamp(16px,3vw,28px);box-shadow:0 6px 32px #243a5910}
+#reviewArchiveTools{background:#f0f5fa;border-radius:12px;padding:12px}
+#reviewArchiveTools input,#reviewArchiveTools label{display:block;margin-bottom:8px}
+.review-filters{grid-template-columns: minmax(0,1fr) minmax(0,1fr)}
+.review-filters select,.review-filters input{font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px;color:inherit;background:white}
+.review-filters label{display:block;margin-bottom:3px}
+.review-filters>div:first-child,.review-filters>div:nth-child(3){display:none}
+button{font:inherit;background:white;color:#173759;border:1px solid #abc0d6;border-radius:8px;padding:7px 12px;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}input[type=file]{max-width:100%;font:inherit}
+h1{margin:0;font-size:1.75rem}.small,small{color:#4c6079}pre{background:#f3f6fa;border-radius:8px;padding:10px}
+#reviewNotice{font-size:.9rem}.row{display:flex;gap:8px}.empty{padding:12px;background:#f4f7fb;border-radius:10px}
+</style></head><body><main>      <section id="teacherReviewView" class="review-panel">
+        <h1>Архив ответов</h1>
+        <div class="review-toolbar" hidden>
+          <button class="secondary" id="reviewCloud" type="button" aria-pressed="true">Очередь Supabase</button>
+          <button class="secondary" id="reviewArchive" type="button" aria-pressed="false">Архив Google Таблиц</button>
+          <button class="secondary" id="reviewRefresh" type="button">Обновить</button>
+        </div>
+        <div id="reviewArchiveTools">
+          <p class="small">Открой вкладку «Ответы» в Google Таблицах и скачай её через «Файл → Скачать → CSV». Открой CSV здесь, чтобы увидеть последний непустой ответ и предыдущие записи по каждой работе.</p>
+          <label for="reviewCsv">CSV вкладки «Ответы»</label>
+          <input type="file" id="reviewCsv" accept=".csv,text/csv">
+          <button class="secondary" id="reviewClearArchive" type="button" disabled>Закрыть архив</button>
+        </div>
+        <p class="small" role="status" id="reviewNotice"></p>
+        <div class="review-filters">
+          <div><label for="reviewClass">Класс</label><select id="reviewClass"><option value="all">Все классы</option></select></div>
+          <div><label for="reviewTask">Задание</label><select id="reviewTask"><option value="all">Все задания</option></select></div>
+          <div><label for="reviewFilter">Статус</label><select id="reviewFilter"><option value="all">Все статусы</option><option value="todo">Ждут проверки</option><option value="pending_review">На проверке</option><option value="legacy">Без оценки</option><option value="correct">Зачтено</option><option value="incorrect">На доработку</option></select></div>
+          <div><label for="reviewName">Ученик</label><input type="search" id="reviewName" placeholder="Имя или фамилия" autocomplete="off"></div>
+        </div>
+        <p class="small" id="reviewResultCount" aria-live="polite"></p>
+        <div id="reviewList"></div>
+        <div class="review-pagination"><button type="button" class="secondary" id="reviewPrev">Назад</button><span class="small" id="reviewPage"></span><button type="button" class="secondary" id="reviewNext">Дальше</button></div>
+      </section></main><script>
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let reviewArchiveRows=[],reviewPage=0;const reviewMode='archive',reviewServerAvailable=false,reviewRole=()=>true;
+const reviewStatuses={pending_review:'На проверке',correct:'Зачтено',incorrect:'На доработку',legacy:'Без оценки'};
+const reviewClassFormatter=new Intl.DateTimeFormat('ru-RU',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Moscow'});
+const reviewPageSize=20;
+const reviewDate=x=>Number.isFinite(Date.parse(x))?reviewClassFormatter.format(new Date(x)):String(x||'—');
+const reviewNorm=x=>String(x??'').trim().toLocaleLowerCase('ru-RU').replaceAll('ё','е').replace(/\s+/g,' ');
+function reviewStatusText(r){
+  return (reviewStatuses[r?.status]||'Без оценки')+(r?.method==='automatic'?' · автоматически':r?.method==='teacher'?' · учителем':'');
+}
+function reviewReadCsv(text){
+  const s=text.replace(/^\uFEFF/,'');const header=s.split(/\r?\n/,1)[0];const sep=header.includes(';')?';':',';
+  let rows=[],row=[],field='',quoted=false,afterQuote=false;
+  for(let i=0;i<s.length;i++){
+    const ch=s[i];
+    if(quoted){if(ch==='"'){if(s[i+1]==='"'){field+='"';i++;}else{quoted=false;afterQuote=true;}}else field+=ch;continue;}
+    if(ch===sep){row.push(field);field='';afterQuote=false;continue;}
+    if(ch==='\n'||ch==='\r'){if(ch==='\r'&&s[i+1]==='\n')i++;rows.push([...row,field]);row=[];field='';afterQuote=false;continue;}
+    if(afterQuote)throw Error('Некорректные кавычки в CSV.');
+    if(ch==='"'&&field===''){quoted=true;continue;}
+    field+=ch;
+  }
+  if(quoted)throw Error('В CSV не закрыта кавычка.');
+  if(row.length||field!==''||afterQuote)rows.push([...row,field]);
+  return rows;
+}
+function reviewArchiveTime(s){
+  const m=String(s).trim().match(/^(\d{1,2})[./](\d{1,2})[./](\d{4})(?:[ ,]+(\d{1,2}):(\d\d)(?::(\d\d))?)?$/);
+  if(m){const [,d,mo,y,h='00',mi='00',sec='00']=m;return Date.parse(`${y}-${mo.padStart(2,'0')}-${d.padStart(2,'0')}T${h.padStart(2,'0')}:${mi}:${sec}+03:00`);}
+  return /^\d{4}-\d{2}-\d{2}/.test(s)?Date.parse(s):NaN;
+}
+function reviewParseArchive(text){
+  const rows=reviewReadCsv(text);const headers=(rows.shift()||[]).map(reviewNorm);
+  const expected=['Дата и время','Ученик','Траектория','ID задания','Название задания','Ответ','Выполнено'];
+  const ix=expected.map(x=>headers.indexOf(reviewNorm(x)));if(ix.includes(-1))throw Error('Нужен CSV вкладки «Ответы» из Google Таблиц.');
+  const groups=new Map();
+  rows.forEach((cells,i)=>{
+    const [date,name,course,id,title,answer,done]=ix.map(j=>cells[j]??'');
+    if(!name.trim()||!id.trim())return;
+    // Exact student, track and task only. Names are not mapped to platform accounts.
+    const key=JSON.stringify([name.trim(),course.trim(),id.trim()]);
+    if(!groups.has(key))groups.set(key,[]);
+    groups.get(key).push({date,name,course,id,title,answer,done,index:i+2,time:reviewArchiveTime(date)});
+  });
+  return [...groups.entries()].flatMap(([key,list])=>{
+    list.sort((a,b)=>Number.isFinite(b.time)&&Number.isFinite(a.time)?b.time-a.time||b.index-a.index:b.index-a.index);
+    const last=list.find(r=>r.answer.trim());if(!last)return [];
+    return [{key,title:last.title||last.id,name:last.name,classKey:'archive',className:last.course,courseLabel:last.course,taskKey:JSON.stringify([last.course,last.id]),answer:last.answer,status:'legacy',submitted_at:last.date,archive:true,time:last.time,index:last.index,history:list}];
+  }).sort((a,b)=>Number.isFinite(b.time)&&Number.isFinite(a.time)?b.time-a.time||b.index-a.index:b.index-a.index);
+}
+function reviewOptions(el,first,values){
+  const before=el.value;el.replaceChildren(new Option(first,'all'),...[...values].sort((a,b)=>a[1].localeCompare(b[1],'ru',{numeric:true})).map(([k,t])=>new Option(t,k)));
+  if([...el.options].some(o=>o.value===before))el.value=before;
+}
+function reviewCurrentRows(){return reviewMode==='archive'?reviewArchiveRows:reviewCloudRows();}
+function reviewRender(){
+  if(!reviewRole())return;
+  const archive=reviewMode==='archive', rows=reviewCurrentRows(), classFilter=$('reviewClass'),taskFilter=$('reviewTask'),statusFilter=$('reviewFilter');
+  $('reviewCloud').setAttribute('aria-pressed',String(!archive));$('reviewArchive').setAttribute('aria-pressed',String(archive));
+  $('reviewArchiveTools').hidden=!archive;classFilter.disabled=archive;statusFilter.disabled=archive;$('reviewRefresh').hidden=archive;
+  $('reviewClearArchive').disabled=!reviewArchiveRows.length;
+  reviewOptions(classFilter,'Все классы',new Map(rows.filter(r=>!r.archive).map(r=>[r.classKey,r.className])));
+  const inClass=rows.filter(r=>archive||classFilter.value==='all'||classFilter.value===r.classKey);
+  reviewOptions(taskFilter,'Все задания',new Map(inClass.map(r=>[r.taskKey,r.title])));
+  const q=reviewNorm($('reviewName').value);
+  const filtered=inClass.filter(r=>(taskFilter.value==='all'||taskFilter.value===r.taskKey)&&(!q||q.split(' ').every(w=>reviewNorm(r.name).includes(w)))&&(archive||statusFilter.value==='all'||(statusFilter.value==='todo'?['legacy','pending_review'].includes(r.status):r.status===statusFilter.value)));
+  const pages=Math.max(1,Math.ceil(filtered.length/reviewPageSize));reviewPage=Math.max(0,Math.min(reviewPage,pages-1));
+  $('reviewPrev').disabled=reviewPage===0;$('reviewNext').disabled=reviewPage+1>=pages;
+  $('reviewResultCount').textContent=archive ? `Работ: ${filtered.length} из ${rows.length}. В архиве строк с содержательным ответом: ${rows.reduce((n,r)=>n+r.history.filter(h=>h.answer.trim()).length,0)}.` : `Работ: ${filtered.length} из ${rows.length} · ждут проверки: ${rows.filter(r=>['legacy','pending_review'].includes(r.status)).length}.`;
+  $('reviewPage').textContent=`Страница ${reviewPage+1} из ${pages}`;
+  $('reviewNotice').textContent=archive?'Ответы показаны только в этой вкладке браузера. Файл не загружается в интернет и не меняет таблицу или оценки.':reviewServerAvailable?'Отметка «выполнено» в уроке не считается оценкой.':'Ответы видны. Чтобы сохранять проверки, нужно подключить обновление Supabase.';
+  $('reviewList').innerHTML=filtered.slice(reviewPage*reviewPageSize,(reviewPage+1)*reviewPageSize).map(reviewCard).join('')||'<p class="empty">Нет работ по выбранным условиям.</p>';
+}
+function reviewCard(r){
+  const main=`<summary><span><strong>${esc(r.title)}</strong><small>${esc(r.name)} · ${esc(r.className)}${r.group?' · группа '+esc(r.group):''}</small></span><span class="review-status" data-state="${esc(r.status)}">${esc(r.archive?'Архив · '+r.history.length+' записей':reviewStatusText(r))}</span></summary>`;
+  const history=r.archive ? `<details><summary>Все записи из таблицы (${r.history.length})</summary><ol>${r.history.map(h=>`<li>Строка ${h.index} · ${esc(h.date)} · Выполнено: ${esc(h.done||'—')}<pre>${esc(h.answer||'(пусто)')}</pre></li>`).join('')}</ol></details>`:'';
+  const edit=!r.archive&&reviewServerAvailable ? `<label>Комментарий ученику<textarea class="review-feedback" maxlength="1000" rows="2">${esc(r.method==='teacher'?r.feedback:'')}</textarea></label><div class="row"><button type="button" data-review-choice="correct">Зачесть</button><button type="button" class="secondary" data-review-choice="incorrect">На доработку</button></div><p class="small review-action-result" role="status"></p>`:'';
+  return `<details class="review-card" data-review-key="${esc(r.key)}">${main}<div class="review-body"><p class="small">${esc(r.courseLabel)} · ${esc(r.archive?r.submitted_at:reviewDate(r.submitted_at))}</p><pre>${esc(r.answer)}</pre>${r.method==='teacher'&&r.feedback?'<p>Комментарий: '+esc(r.feedback)+'</p>':''}${history}${edit}</div></details>`;
+}
+
+let loadVersion=0;
+for(const id of ['reviewClass','reviewTask','reviewFilter','reviewName']) $(id).addEventListener(id==='reviewName'?'input':'change',()=>{reviewPage=0;reviewRender();});
+$('reviewPrev').onclick=()=>{reviewPage--;reviewRender();};
+$('reviewNext').onclick=()=>{reviewPage++;reviewRender();};
+$('reviewClearArchive').onclick=()=>{loadVersion++;reviewArchiveRows=[];$('reviewCsv').value='';$('reviewName').value='';reviewPage=0;reviewRender();};
+$('reviewCsv').addEventListener('change',async e=>{
+  const file=e.target.files?.[0],seq=++loadVersion;if(!file)return;
+  try{
+    if(file.size>10*1024*1024)throw Error('Файл больше 10 МБ.');
+    const rows=reviewParseArchive(await file.text());if(seq!==loadVersion)return;
+    reviewArchiveRows=rows;reviewPage=0;reviewRender();
+  }catch(err){if(seq===loadVersion)$('reviewNotice').textContent='Архив не открыт. '+err.message;}
+  finally{if(seq===loadVersion)e.target.value='';}
+});
+reviewRender();
+</script></body></html>

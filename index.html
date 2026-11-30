@@ -538,6 +538,8 @@ body>header,body>main,body>footer{position:relative;z-index:1}
   .school-sketches .chalk-laptop{display:none}
 }
 </style>
+<link rel="stylesheet" href="assignment-review.css">
+<link rel="stylesheet" href="deadlines.css">
 </head>
 <body>
 <div class="school-sketches" aria-hidden="true">
@@ -734,6 +736,7 @@ body>header,body>main,body>footer{position:relative;z-index:1}
       <div class="teacher-nav" role="tablist" aria-label="Разделы кабинета учителя">
         <button class="secondary" type="button" role="tab" aria-selected="true" id="teacherRosterTab" aria-controls="teacherRosterView">Ученики и группы</button>
         <button class="secondary" type="button" role="tab" aria-selected="false" id="teacherAddTab" aria-controls="teacherAddView">＋ Добавить ученика</button>
+        <button class="secondary" type="button" role="tab" aria-selected="false" id="teacherReviewTab" aria-controls="teacherReviewView">Проверка работ</button>
       </div>
       <section id="teacherRosterView" role="tabpanel" aria-labelledby="teacherRosterTab">
       <div class="teacher-student-search" role="search" aria-label="Поиск ученика">
@@ -805,8 +808,33 @@ body>header,body>main,body>footer{position:relative;z-index:1}
         <div id="teacherCourseOverview"></div>
       </details>
       <div class="notice">
-        Прогресс и ответы хранятся в Supabase. Отправка в Google Таблицу также сохраняется как дополнительная функция.
+        Прогресс, ответы и проверки хранятся в Supabase. Старые записи из Google Таблиц можно открыть в разделе «Проверка работ».
       </div>
+      </section>
+
+      <section id="teacherReviewView" class="review-panel hidden" role="tabpanel" aria-labelledby="teacherReviewTab">
+        <h3>Проверка работ</h3>
+        <div class="review-toolbar">
+          <button class="secondary" id="reviewCloud" type="button" aria-pressed="true">Очередь Supabase</button>
+          <button class="secondary" id="reviewArchive" type="button" aria-pressed="false">Архив Google Таблиц</button>
+          <button class="secondary" id="reviewRefresh" type="button">Обновить</button>
+        </div>
+        <div id="reviewArchiveTools" hidden>
+          <p class="small">Открой вкладку «Ответы» в Google Таблицах и скачай её через «Файл → Скачать → CSV». Выбери файл ниже, чтобы увидеть последний непустой ответ и предыдущие записи по каждой работе.</p>
+          <label for="reviewCsv">CSV вкладки «Ответы»</label>
+          <input type="file" id="reviewCsv" accept=".csv,text/csv">
+          <button class="secondary" id="reviewClearArchive" type="button" disabled>Закрыть архив</button>
+        </div>
+        <p class="small" role="status" id="reviewNotice"></p>
+        <div class="review-filters">
+          <div><label for="reviewClass">Класс</label><select id="reviewClass"><option value="all">Все классы</option></select></div>
+          <div><label for="reviewTask">Задание</label><select id="reviewTask"><option value="all">Все задания</option></select></div>
+          <div><label for="reviewFilter">Статус</label><select id="reviewFilter"><option value="all">Все статусы</option><option value="todo">Ждут проверки</option><option value="pending_review">На проверке</option><option value="legacy">Без оценки</option><option value="correct">Зачтено</option><option value="incorrect">На доработку</option></select></div>
+          <div><label for="reviewName">Ученик</label><input type="search" id="reviewName" placeholder="Имя или фамилия" autocomplete="off"></div>
+        </div>
+        <p class="small" id="reviewResultCount" aria-live="polite"></p>
+        <div id="reviewList"></div>
+        <div class="review-pagination"><button type="button" class="secondary" id="reviewPrev">Назад</button><span class="small" id="reviewPage"></span><button type="button" class="secondary" id="reviewNext">Дальше</button></div>
       </section>
       <section id="teacherAddView" class="hidden teacher-add-panel" role="tabpanel" aria-labelledby="teacherAddTab">
         <h3>Создать аккаунт ученика</h3>
@@ -834,6 +862,7 @@ body>header,body>main,body>footer{position:relative;z-index:1}
 <footer>Моя траектория · Информатика · 6–11 классы</footer>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="assignment-review.js"></script>
 <script>
 "use strict";
 
@@ -5786,11 +5815,6 @@ async function loadElectiveGroups() {
 
 const $ = id => document.getElementById(id);
 
-const SHEETS_WEB_APP_URL =
-  "https://script.google.com/macros/s/AKfycbzE0K6-UafbL8ZpFWpTM2HH3Hs81aNUAWUhaNcjyIR64O57TXdkvWr7QeOETVJBArDvDw/exec";
-const SHEETS_ACCESS_KEY =
-  "JKHjhsdfhU66324kjJ88992DSj897sdfsd8f9";
-
 const SUPABASE_URL = "https://xvehptmfyjzzwavrdevs.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_ancUJbXRBuSIyq4cgYjPnQ_BcyOg0pG";
 const supabaseClient = window.supabase?.createClient(
@@ -5816,21 +5840,8 @@ function usernameToEmail(username) {
   return username.trim().toLowerCase() + "@my-traectory.test";
 }
 
-async function sendAnswerToSheet(data) {
-  try {
-    await fetch(SHEETS_WEB_APP_URL, {
-      method: "POST",
-      mode: "no-cors",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ ...data, key: SHEETS_ACCESS_KEY })
-    });
-    return true;
-  } catch (error) {
-    console.error("Ошибка отправки в Google Таблицу:", error);
-    return false;
-  }
-}
   function init() {
+  reviewMount();
   const activityAction = event => {
     if (event.isTrusted && !$("studentLessonCard").classList.contains("hidden")) void noteLearningActivity();
   };
@@ -5962,11 +5973,11 @@ async function sendAnswerToSheet(data) {
 
 function selectTeacherTab(tab) {
   if (!user || user.role !== "teacher" || previewMode) return;
-  const adding = tab === "add";
-  $("teacherRosterView").classList.toggle("hidden", adding);
-  $("teacherAddView").classList.toggle("hidden", !adding);
-  $("teacherRosterTab").setAttribute("aria-selected", String(!adding));
-  $("teacherAddTab").setAttribute("aria-selected", String(adding));
+  for (const [key,stem] of [['roster','Roster'],['add','Add'],['review','Review']]) {
+    $("teacher"+stem+"View").classList.toggle("hidden",tab!==key);
+    $("teacher"+stem+"Tab").setAttribute("aria-selected",String(tab===key));
+  }
+  if(tab==='review')reviewRender();
 }
 
 function showCreationPassword(visible) {
@@ -6365,7 +6376,9 @@ async function enterApp(profile, username) {
     $("lessonList").innerHTML = "";
     $("lessonContent").innerHTML =
       '<div class="empty">Работы учеников и ведомость находятся ниже.</div>';
-    await renderTeacher();
+    reviewClear();
+    selectTeacherTab("roster");
+    await renderTeacher().catch(()=>{});
   } else {
     try {
       await loadOwnProgress();
@@ -6375,6 +6388,7 @@ async function enterApp(profile, username) {
       alert("Не удалось загрузить облачный прогресс. Проверь соединение и попробуй обновить страницу.");
     }
 
+    await reviewLoadOwn();
     renderStudentTracks();
     showStudentCourseMode('mine');
     const keys = Object.keys(studentVisibleCourses());
@@ -6423,13 +6437,13 @@ async function loadOwnProgress() {
   });
 }
 
-async function saveProgressToCloud(courseId, lesson, answer, completed) {
+async function saveProgressToCloud(courseId, lesson, answer, completed, writeAnswer=true) {
   if (previewMode) throw new Error('Демо-режим: сохранение запрещено.');
   if (SHOWCASE_COURSES[courseId]) {
     if (!user.enrolledCourses?.includes(courseId)) throw new Error('Курс не добавлен в личный кабинет.');
     const {error} = await supabaseClient.from('showcase_progress').upsert({
       user_id:user.id,course_id:courseId,lesson_id:lesson.id,completed:!!completed,
-      answer:answer??'',updated_at:new Date().toISOString()
+      ...(writeAnswer?{answer:answer??''}:{}),updated_at:new Date().toISOString()
     },{onConflict:'user_id,course_id,lesson_id'});
     if(error)throw error;
     return;
@@ -6439,7 +6453,7 @@ async function saveProgressToCloud(courseId, lesson, answer, completed) {
     course_id: courseId,
     lesson_id: lesson.id,
     completed: !!completed,
-    answer: answer ?? "",
+    ...(writeAnswer?{answer:answer??""}:{}),
     updated_at: new Date().toISOString()
   };
 
@@ -6462,6 +6476,7 @@ async function logout() {
   user = null;
   activeProfile = null;
   cloudClassData = [];
+  reviewClear();
   showcaseAvailable = false; showcaseStorageError = ""; studentCourseMode = "mine";
 
   $("app").classList.add("hidden");
@@ -6687,24 +6702,6 @@ function renderTrack() {
   });
   updateLessonNavigation();
 }
-
-function lessonPayload(l, answer, done) {
-  return {
-    student: user.name,
-    classNumber: user.classNumber,
-    classLetter: user.classLetter || null,
-    studyGroup: user.studyGroup,
-    studyLevel: user.studyLevel,
-    electiveDirection: user.classNumber === 10 ? electiveTrackName(electiveGroupTracks[user.studyGroup]) : null,
-    track: studentVisibleCourses()[track]?.title || track,
-    lessonId: l.id,
-    lessonTitle: l.title,
-    answer,
-    done,
-    savedAt: new Date().toISOString()
-  };
-}
-
 
 // Taskboard lab: auto-checks multiple-choice and ordering; the simulator is NOT Python execution.
 const TASKBOARD_LABS = {"extra_python_tasks_v2_l01":{"quiz":{"q":"Что относится к логике задачника?","choices":["Цвет окна","Добавление задачи в список","Размер шрифта"],"answer":1,"why":"Логика изменяет данные. Цвет и размер шрифта относятся к оформлению."},"order":{"q":"Расставь действия или строки по правильному порядку","correct":["Человек вводит название","Нажимает «Добавить»","Программа сохраняет запись в список","Запись появляется на экране"],"shuffled":["Программа сохраняет запись в список","Человек вводит название","Запись появляется на экране","Нажимает «Добавить»"],"hint":"Подсказка: начни с первого осмысленного действия. Если кнопка присутствует на картинке, это не означает, что она уже работает. Позже мы свяжем её с функцией."},"stage":1,"fix":{"broken":"pritn(\"Привет\")","expected":"print(\"Привет\")","why":"Имя команды print написано с переставленными буквами."}},"extra_python_tasks_v2_l02":{"quiz":{"q":"Как называется обычный файл программы на Python?","choices":["tasks.png","hello.py","notes.docx"],"answer":1,"why":"Python-файлы обычно заканчиваются расширением .py."},"order":{"q":"Расставь действия или строки по правильному порядку","correct":["Создать файл hello.py","Написать print(\"Привет\")","Сохранить файл","Запустить файл"],"shuffled":["Запустить файл","Сохранить файл","Создать файл hello.py","Написать print(\"Привет\")"],"hint":"Подсказка: начни с первого осмысленного действия. Не путай адрес файла в папке и адрес сайта. Файл hello.py должен храниться на твоём компьютере."},"stage":2,"fix":{"broken":"prin(\"Мой первый запуск\")","expected":"print(\"Мой первый запуск\")","why":"Стандартная команда вывода называется print, с буквой t на конце."}},"extra_python_tasks_v2_l03":{"quiz":{"q":"Что выводит print(title), если title = \"Мои дела\"?","choices":["title","Мои дела","Ошибка всегда"],"answer":1,"why":"Без кавычек используется значение переменной."},"order":{"q":"Расставь действия или строки по правильному порядку","correct":["title = \"Мои дела\"","count = 0","count = count + 1","print(count)"],"shuffled":["print(count)","count = count + 1","title = \"Мои дела\"","count = 0"],"hint":"Подсказка: начни с первого осмысленного действия. print(title) выведет значение переменной, а print(\"title\") — буквальное слово title."},"stage":3,"fix":{"broken":"print(\"title\")","expected":"print(title)","why":"Без кавычек Python берёт значение переменной, а в кавычках печатает слово."}},"extra_python_tasks_v2_l04":{"quiz":{"q":"Что получится из \"   Купить хлеб   \".strip()?","choices":["\"Купить хлеб\"","\"Купитьхлеб\"","\"   Купить хлеб   \""],"answer":0,"why":"strip убирает только пробелы по краям."},"order":{"q":"Расставь действия или строки по правильному порядку","correct":["title = input(\"Дело: \")","title = title.strip()","length = len(title)","print(length)"],"shuffled":["print(length)","length = len(title)","title = input(\"Дело: \")","title = title.strip()"],"hint":"Подсказка: начни с первого осмысленного действия. strip не удаляет пробелы внутри фразы: «Купить хлеб» должно остаться двумя словами."},"stage":4,"fix":{"broken":"title = title.strp()","expected":"title = title.strip()","why":"Метод удаления пробелов называется strip(), а не strp()."}},"extra_python_tasks_v2_l05":{"quiz":{"q":"У tasks = [\"A\", \"B\"] чему равно len(tasks)?","choices":["1","2","3"],"answer":1,"why":"len считает количество элементов, а не максимальный индекс."},"order":{"q":"Расставь действия или строки по правильному порядку","correct":["tasks = []","tasks.append(\"Уроки\")","tasks.append(\"Прогулка\")","print(len(tasks))"],"shuffled":["print(len(tasks))","tasks.append(\"Прогулка\")","tasks = []","tasks.append(\"Уроки\")"],"hint":"Подсказка: начни с первого осмысленного действия. Не путай append и print: первая команда меняет список, вторая только показывает значение."},"stage":5,"fix":{"broken":"tasks.add(\"Книга\")","expected":"tasks.append(\"Книга\")","why":"У списка Python нет метода add; в конец списка добавляют через append()."}},"extra_python_tasks_v2_l06":{"quiz":{"q":"Как правильно записать «ещё не выполнено» в Python?","choices":["\"False\"","false","False"],"answer":2,"why":"Логическое значение пишется False без кавычек и с большой буквы."},"order":{"q":"Расставь действия или строки по правильному порядку","correct":["task = {\"title\": \"Уроки\", \"done\": False}","print(task[\"done\"])","task[\"done\"] = True","print(task[\"title\"])"],"shuffled":["print(task[\"done\"])","task[\"done\"] = True","task = {\"title\": \"Уроки\", \"done\": False}","print(task[\"title\"])"],"hint":"Подсказка: начни с первого осмысленного действия. Нельзя заменять True на строку \"True\": это уже текст, а не логическое значение."},"stage":6,"fix":{"broken":"task = {\"done\": false}","expected":"task = {\"done\": False}","why":"В Python логическое значение пишется False с большой буквы."}},"extra_python_tasks_v2_l07":{"quiz":{"q":"Какая строка НЕ должна попасть в список?","choices":["\"  Повторить \"","\"   \"","\"Сдать проект\""],"answer":1,"why":"После strip у строки из одних пробелов не останется символов."},"order":{"q":"Расставь действия или строки по правильному порядку","correct":["title = input(\"Дело: \").strip()","if not title:","    print(\"Поле пустое\")","else:\n    print(\"Принято\")"],"shuffled":["else:\n    print(\"Принято\")","if not title:","title = input(\"Дело: \").strip()","    print(\"Поле пустое\")"],"hint":"Подсказка: начни с первого осмысленного действия. Ошибка IndentationError часто означает, что после if забыли сделать отступ."},"stage":7,"fix":{"broken":"if not title","expected":"if not title:","why":"После условия в Python нужно двоеточие, иначе будет SyntaxError."}},"extra_python_tasks_v2_l08":{"quiz":{"q":"Что делает return False в функции добавления?","choices":["Печатает текст False","Возвращает признак неуспеха вызывающему коду","Очищает список"],"answer":1,"why":"return возвращает результат, а print выводит его на экран."},"order":{"q":"Расставь действия или строки по правильному порядку","correct":["def add_task(tasks, title):","    title = title.strip()","    if not title:\n        return False","    tasks.append({\"title\": title, \"done\": False})\n    return True"],"shuffled":["    tasks.append({\"title\": title, \"done\": False})\n    return True","def add_task(tasks, title):","    if not title:\n        return False","    title = title.strip()"],"hint":"Подсказка: начни с первого осмысленного действия. Нельзя писать add_task вместо add_task(...), если нужно реально выполнить функцию."},"stage":8,"fix":{"broken":"def add_task(title)","expected":"def add_task(title):","why":"В объявлении функции после круглых скобок ставится двоеточие."}},"extra_python_tasks_v2_l09":{"quiz":{"q":"Зачем здесь нужен while True?","choices":["Чтобы показать меню много раз","Чтобы сохранить файл автоматически","Чтобы создать окно"],"answer":0,"why":"Цикл повторяет меню; break выходит из него."},"order":{"q":"Расставь действия или строки по правильному порядку","correct":["Показать меню в цикле","Получить выбранную команду","Выполнить нужное действие","Вернуться к меню или выйти"],"shuffled":["Вернуться к меню или выйти","Выполнить нужное действие","Получить выбранную команду","Показать меню в цикле"],"hint":"Подсказка: начни с первого осмысленного действия. Если нет команды выхода, ученик не поймёт, как завершить программу штатно."},"stage":9,"fix":{"broken":"while true:","expected":"while True:","why":"В Python логическое True начинается с большой буквы."}},"extra_python_tasks_v2_l10":{"quiz":{"q":"Что вероятнее всего означает NameError?","choices":["Не найдено имя переменной","Программа не может открыть интернет","Ошибка цвета окна"],"answer":0,"why":"NameError указывает на имя, которого Python не знает."},"order":{"q":"Расставь действия или строки по правильному порядку","correct":["Прочитать сообщение об ошибке","Найти указанную строку","Исправить одну причину","Запустить программу ещё раз"],"shuffled":["Запустить программу ещё раз","Исправить одну причину","Найти указанную строку","Прочитать сообщение об ошибке"],"hint":"Подсказка: начни с первого осмысленного действия. Не удаляй весь блок кода, если ошибка касается одного имени — ищи минимальное исправление."},"stage":10,"fix":{"broken":"print(task[0])","expected":"print(tasks[0])","why":"Проверяй имя переменной: список называется tasks, а не task."}},"extra_python_tasks_v2_l11":{"quiz":{"q":"Какая команда удерживает окно Tkinter открытым?","choices":["root.mainloop()","print(root)","root.stop()"],"answer":0,"why":"mainloop запускает цикл обработки событий окна."},"order":{"q":"Расставь действия или строки по правильному порядку","correct":["import tkinter as tk","root = tk.Tk()","root.title(\"Мои дела\")","root.mainloop()"],"shuffled":["root.mainloop()","root.title(\"Мои дела\")","import tkinter as tk","root = tk.Tk()"],"hint":"Подсказка: начни с первого осмысленного действия. Если видишь только консоль, проверь, что запущен правильный файл и есть mainloop."},"stage":11,"fix":{"broken":"root.mainloop","expected":"root.mainloop()","why":"Чтобы метод запустился, его вызывают скобками ()."}},"extra_python_tasks_v2_l12":{"quiz":{"q":"Какой виджет нужен для ввода названия задачи?","choices":["Label","Entry","Listbox"],"answer":1,"why":"Entry — поле ввода. Label — подпись, а Listbox показывает список."},"order":{"q":"Расставь действия или строки по правильному порядку","correct":["label = tk.Label(root, text=\"Новое дело\")","label.pack()","entry = tk.Entry(root)","entry.pack()"],"shuffled":["entry.pack()","label = tk.Label(root, text=\"Новое дело\")","entry = tk.Entry(root)","label.pack()"],"hint":"Подсказка: начни с первого осмысленного действия. Если кнопка не появилась, проверь вызов .pack() для неё."},"stage":12,"fix":{"broken":"tk.Entry(root)","expected":"tk.Entry(root).pack()","why":"В простом макете созданный виджет нужно ещё разместить через pack()."}},"extra_python_tasks_v2_l13":{"quiz":{"q":"Как правильно передать обработчик кнопке?","choices":["command=add_from_entry()","command=add_from_entry","command=\"add_from_entry()\""],"answer":1,"why":"Без скобок передаётся функция. Со скобками она вызывается немедленно."},"order":{"q":"Расставь действия или строки по правильному порядку","correct":["title = entry.get().strip()","if not title:\n    return","tasks.append({\"title\": title, \"done\": False})","listbox.insert(tk.END, title)"],"shuffled":["listbox.insert(tk.END, title)","tasks.append({\"title\": title, \"done\": False})","if not title:\n    return","title = entry.get().strip()"],"hint":"Подсказка: начни с первого осмысленного действия. Если написать command=add_from_entry(), функция запустится при создании кнопки, а не при нажатии."},"stage":13,"fix":{"broken":"command=add_from_entry()","expected":"command=add_from_entry","why":"Обработчик кнопки передаётся без скобок, иначе вызов произойдёт сразу."}},"extra_python_tasks_v2_l14":{"quiz":{"q":"Зачем нужен refresh() после mark_done()?","choices":["Чтобы обновить видимые строки","Чтобы установить Python","Чтобы очистить файл JSON"],"answer":0,"why":"Изменение словаря само по себе не меняет текст, уже отображённый в Listbox."},"order":{"q":"Расставь действия или строки по правильному порядку","correct":["selected = listbox.curselection()","if not selected:\n    return","tasks[selected[0]][\"done\"] = True","refresh()"],"shuffled":["refresh()","tasks[selected[0]][\"done\"] = True","selected = listbox.curselection()","if not selected:\n    return"],"hint":"Подсказка: начни с первого осмысленного действия. Если удалить только строку из Listbox, запись останется в tasks. Меняй данные прежде, чем перерисовывать окно."},"stage":14,"fix":{"broken":"if not selected: pass","expected":"if not selected: return","why":"Если выбор пустой, функция должна завершиться до обращения к индексу."}},"extra_python_tasks_v2_l15":{"quiz":{"q":"Что произойдёт при отсутствии tasks.json в примере?","choices":["Загрузка вернёт пустой список","Компьютер выключится","Создастся тысяча задач"],"answer":0,"why":"FileNotFoundError обработана, поэтому приложение начинает с пустого списка."},"order":{"q":"Расставь действия или строки по правильному порядку","correct":["Открыть tasks.json для чтения","Прочитать JSON в список","Показать загруженные задачи","После изменений записать обновлённый список"],"shuffled":["После изменений записать обновлённый список","Показать загруженные задачи","Прочитать JSON в список","Открыть tasks.json для чтения"],"hint":"Подсказка: начни с первого осмысленного действия. Убедись, что сохраняешь список tasks, а не видимые строки Listbox: иначе потеряется поле done."},"stage":15,"fix":{"broken":"json.dumps(tasks, file)","expected":"json.dump(tasks, file)","why":"Для записи в файл используется json.dump; dumps возвращает строку."}},"extra_python_tasks_v2_l16":{"quiz":{"q":"Когда лучше обновлять счётчик?","choices":["Только при запуске","После каждого изменения задач","Никогда"],"answer":1,"why":"После добавления, выполнения, удаления и загрузки количество может измениться."},"order":{"q":"Расставь действия или строки по правильному порядку","correct":["Изменить список tasks","Пересчитать число выполненных","Сформировать текст счётчика","Показать новый текст в окне"],"shuffled":["Показать новый текст в окне","Сформировать текст счётчика","Изменить список tasks","Пересчитать число выполненных"],"hint":"Подсказка: начни с первого осмысленного действия. Если сделал фильтр, нельзя считать индекс видимой строки равным индексу tasks без отображения соответствий."},"stage":16,"fix":{"broken":"counter_label.text = \"Готово\"","expected":"counter_label.config(text=\"Готово\")","why":"Существующий Label меняет текст через метод config."}},"extra_python_tasks_v2_l17":{"quiz":{"q":"Какой тест лучше всего проверяет сохранение?","choices":["Изменить цвет фона","Закрыть приложение и открыть снова","Нажать кнопку без текста"],"answer":1,"why":"При перезапуске становится ясно, были ли данные записаны на диск."},"order":{"q":"Расставь действия или строки по правильному порядку","correct":["Записать ожидаемый результат","Запустить сценарий","Сравнить полученное с ожидаемым","Записать итог и исправить проблему"],"shuffled":["Записать итог и исправить проблему","Сравнить полученное с ожидаемым","Записать ожидаемый результат","Запустить сценарий"],"hint":"Подсказка: начни с первого осмысленного действия. Окно может выглядеть красиво, но не сохранять задачи. Тест повторного запуска обязателен."},"stage":17,"fix":{"broken":"if not title","expected":"if not title:","why":"При проверке пустой строки после if ставят двоеточие."}}};
@@ -7215,7 +7212,9 @@ function egePracticeMarkup(lesson) {
       <details class="ege-hint" id="egeHint"><summary>Нужна подсказка?</summary><p>${esc(task.hint)}</p></details>
       <details class="ege-solution hidden" id="egeSolution"><summary>Подробное решение самостоятельной задачи</summary><p>${esc(task.solution)}</p><p class="small">Усложнение: ${esc(task.extend)}</p></details>
       <button type="button" id="egeCopyAnswer" class="secondary hidden">Добавить мой результат в ответ для учителя</button>
-      <p class="small">Проверка работает в браузере. Для сохранения учителю перенеси результат в поле ответа и нажми «Сохранить ответ».</p>
+      <button type="button" id="egeSubmitGrade" class="secondary" hidden>Сдать короткий ответ</button>
+      <p id="egeReviewStatus" class="small" role="status"></p>
+      <p class="small">«Проверить ответ» тренирует в браузере. «Сдать короткий ответ» сохраняет результат отдельно от основного решения.</p>
     </div>
   </section>`;
 }
@@ -7251,7 +7250,7 @@ function egePracticeInit(lesson) {
     if (!answerInput || previewMode) return;
     const line=`ЕГЭ-2027, задание №${task.number} по теме «${task.topic}»: мой ответ — ${input.value.trim()}.`;
     if (!answerInput.value.includes(line)) answerInput.value=(answerInput.value.trim()+'\n'+line).trim();
-    feedback.textContent='Результат добавлен в поле ответа ниже. Нажми «Сохранить ответ», чтобы отправить его учителю.';
+    feedback.textContent='Результат добавлен в поле ответа ниже. Нажми «Сдать решение», чтобы отправить его учителю.';
   });
   if (previewMode) copyBtn.disabled = true;
 }
@@ -7600,14 +7599,13 @@ function juniorLabInit(lesson){
  reset();
 }
 
-async function submitLessonAnswer(courseId, lesson, answer, waitForSheet=true) {
-  const currentUser = user;
-  const completed = !!currentUser.progress[courseId]?.[lesson.id]?.done;
-  const payload = lessonPayload(lesson, answer, completed);
-  await saveProgressToCloud(courseId,lesson,answer,completed);
-  currentUser.answers[lesson.id]=answer;
-  const sheet = sendAnswerToSheet(payload);
-  return waitForSheet ? await sheet : true;
+async function submitLessonAnswer(courseId, lesson, answer) {
+  const currentUser=user, completed=!!currentUser.progress[courseId]?.[lesson.id]?.done;
+  const grade=await reviewSubmit(courseId,lesson,answer);
+  if(currentUser!==user||previewMode)throw Error('Сеанс изменился.');
+  if(!grade)await saveProgressToCloud(courseId,lesson,answer,completed);
+  if(currentUser===user&&!previewMode){currentUser.answers[lesson.id]=answer;window.mtRefreshDeadlines?.(courseId,lesson.id,true);}
+  return grade;
 }
 function renderLesson() {
   const currentLessonList = studentVisibleCourses()[track]?.lessons || [];
@@ -7663,10 +7661,12 @@ ${guided11 ? guideTheory11(l) : `<h3>Подробная теория и объя
     <label for="answer">Твоё решение</label>
     <textarea id="answer" ${previewMode ? 'readonly' : ''} placeholder="${previewMode ? 'В демо сохранение отключено' : 'Вставь код или напиши ход решения...'}">${esc(answer)}</textarea>
     <div class="row" style="margin-top:12px">
-      <button id="saveAnswer" ${previewMode ? 'disabled' : ''}>Сохранить ответ</button>
+      <button id="saveAnswer" ${previewMode ? 'disabled' : ''}>Сдать решение</button>
       <button id="toggleDone" class="secondary" ${previewMode ? 'disabled' : ''}>${p.done ? "Отменить выполнение" : "Отметить выполненным"}</button>
     </div>
-    <p id="message" class="small"></p>
+    <p id="message" class="small" role="status"></p>
+    <p id="lessonReviewStatus" class="notice small" role="status" style="margin-top:10px" hidden></p>
+    <button type="button" id="lessonReviewRefresh" class="secondary" hidden>Обновить проверку</button>
     ${p.done ? '<p class="good">✓ Модуль выполнен и засчитан в прогресс.</p>' : ""}
   `;
 
@@ -7675,6 +7675,22 @@ ${guided11 ? guideTheory11(l) : `<h3>Подробная теория и объя
   if (SCHOOL_QUESTS_6_9[l.id]) schoolQuestInit(l);
   if (['8a_school_03','8a_school_09'].includes(l.id)) juniorInit();
   egePracticeInit(l);
+  reviewWireEge(l);
+  const reviewCourse=track;
+  const updateReview=()=>{
+    reviewOwnLabel('lessonReviewStatus',reviewCourse,l.id);
+    const box=$('lessonReviewStatus');
+    if(box)box.hidden=!box.textContent;
+    const refresh=$('lessonReviewRefresh');
+    if(refresh)refresh.hidden=previewMode||!user.reviewEnabled;
+  };
+  updateReview();
+  $('lessonReviewRefresh').onclick=async e=>{
+    const button=e.currentTarget,owner=user;if(previewMode||button.disabled)return;
+    button.disabled=true;await reviewLoadOwn();
+    if(button.isConnected&&owner===user){updateReview();reviewOwnLabel('egeReviewStatus',reviewCourse,l.id,'ege_practice');}
+    button.disabled=false;
+  };
   if (algIsAvailable(l)) algInitControls(l);
   if (track === "extra_python_tasks") tbInitLab(l);
   if (GUIDED_LABS[l.id]) gdInitLab(l);
@@ -7694,15 +7710,18 @@ ${guided11 ? guideTheory11(l) : `<h3>Подробная теория и объя
     const button = $("saveAnswer");
     const message = $("message");
     const currentAnswer = $("answer").value;
+    if(!currentAnswer.trim()){message.textContent="Сначала запиши решение.";$("answer").focus();return;}
+    if(currentAnswer.length>20000){message.textContent="Ответ длиннее 20 000 символов. Сократи его и попробуй ещё раз.";return;}
 
     button.disabled = true;
     message.textContent = "Сохраняем ответ в облако…";
 
     try {
-      const sent = await submitLessonAnswer(track, l, currentAnswer);
-      message.textContent = sent
-        ? "Ответ сохранён в облаке. Запрос в Google Таблицу отправлен (подтверждения записи нет)."
-        : "Ответ сохранён в облаке, но отправка в Google Таблицу не удалась.";
+      const grade=await submitLessonAnswer(reviewCourse,l,currentAnswer);
+      if (message.isConnected) {
+        message.textContent=grade ? "Решение отправлено." : "Решение сохранено в облаке; оценка пока недоступна.";
+        updateReview();
+      }
     } catch (error) {
       console.error(error);
       message.textContent = "Не удалось сохранить ответ в облако. Проверь интернет и попробуй снова.";
@@ -7715,27 +7734,27 @@ ${guided11 ? guideTheory11(l) : `<h3>Подробная теория и объя
     if (previewMode) return;
     const button = $("toggleDone");
     const wasDone = !!user.progress[track][l.id]?.done;
-    const currentAnswer = $("answer").value;
     const newDone = !wasDone;
+    const progressOwner=user, progressCourse=track;
 
     button.disabled = true;
     const message = $("message");
     message.textContent = "Сохраняем прогресс в облако…";
 
     try {
-      await saveProgressToCloud(track, l, currentAnswer, newDone);
+      await saveProgressToCloud(progressCourse,l,null,newDone,false);
+      if(user!==progressOwner||previewMode)return;
 
-      user.progress[track][l.id] = {
+      user.progress[progressCourse][l.id] = {
         done: newDone,
         date: newDone ? new Date().toISOString() : null
       };
-      user.answers[l.id] = currentAnswer;
       user.points = Math.max(
         0,
         (user.points || 0) + (wasDone ? -10 : 10)
       );
 
-      await sendAnswerToSheet(lessonPayload(l, currentAnswer, newDone));
+
 
       renderTrack();
       renderLesson();
@@ -8163,34 +8182,25 @@ async function renderTeacher() {
   $("teacherStats").innerHTML = '<p class="small">Загружаем результаты из Supabase…</p>';
   $("teacherStudents").innerHTML = "";
 
-  const [
-    {data: profiles, error: profilesError},
-    {data: progress, error: progressError}
-  ] = await Promise.all([
-    supabaseClient.from("profiles")
-      .select("id, full_name, role, class_number, class_letter, study_group, study_level")
-      .eq("role", "student").order("full_name"),
-    supabaseClient.from("student_progress")
-      .select("user_id, course_id, lesson_id, completed, answer, updated_at")
-  ]);
-  if (profilesError || progressError) {
-    console.error(profilesError || progressError);
-    $("teacherStats").innerHTML =
-      '<p class="small">Не удалось загрузить учеников. Выполни новую SQL-миграцию с полем study_level, проверь роль учителя и RLS Supabase.</p>';
-    return;
-  }
-
-  let showEnrollments=[],showProgress=[];
-  try {
-    const [enroll,prog] = await Promise.all([
-      supabaseClient.from('course_enrollments').select('user_id, course_id'),
-      supabaseClient.from('showcase_progress').select('user_id, course_id, lesson_id, answer, completed, updated_at')
+  const owner=user;
+  let profiles,progress;
+  try{
+    [profiles,progress]=await Promise.all([
+      reviewTable('profiles','id, full_name, role, class_number, class_letter, study_group, study_level',['id']).then(rows=>rows.filter(p=>p.role==='student').sort((a,b)=>a.full_name.localeCompare(b.full_name,'ru'))),
+      reviewTable('student_progress','user_id, course_id, lesson_id, completed, answer, updated_at',['user_id','course_id','lesson_id'])
     ]);
-    if (!enroll.error && !prog.error) {
-      showEnrollments=enroll.data||[];showProgress=prog.data||[];
-    }
-  } catch(error) {console.warn('Статистика дополнительных курсов недоступна:',error);}
-
+  }catch(error){
+    if(user!==owner||!reviewRole())return;
+    $("teacherStats").innerHTML='<p class="small">Не удалось загрузить учеников и работы. Проверь соединение и права учителя.</p>';
+    throw error;
+  }
+  const [enroll,extra,grades]=await Promise.allSettled([
+    reviewTable('course_enrollments','user_id, course_id',['user_id','course_id']),
+    reviewTable('showcase_progress','user_id, course_id, lesson_id, completed, answer, updated_at',['user_id','course_id','lesson_id']),
+    reviewLoadGrades()
+  ]);
+  if(user!==owner||!reviewRole())return;
+  const showEnrollments=enroll.status==='fulfilled'?enroll.value:[],showProgress=extra.status==='fulfilled'?extra.value:[];
   const progressByUser = {};
   (progress || []).forEach(row => {
     if (!progressByUser[row.user_id]) progressByUser[row.user_id] = [];
@@ -8224,6 +8234,7 @@ async function renderTeacher() {
   });
   renderTeacherView();
   renderElectiveGroupManager();
+  reviewAcceptTeacherRows(progress,showProgress,grades.value?.rows||[],!!grades.value?.available);
 }
 
 function exportCSV() {
@@ -9103,5 +9114,6 @@ init();
 initLessonNavigation();
 void restoreSession();
 </script>
+<script src="deadlines.js"></script>
 </body>
 </html>
