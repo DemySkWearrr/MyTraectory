@@ -1,0 +1,6 @@
+.mt-blocks{border:1px solid #7798c7;border-radius:14px;padding:1rem;margin:1rem 0;background:rgba(102,158,221,.10)}
+.mt-block-palette{display:flex;gap:.5rem;flex-wrap:wrap}
+.mt-block-palette button,.mt-block-program button{min-height:44px}
+.mt-block-program li{margin:.4rem 0;padding:.35rem .55rem;border:1px solid #7798c7;border-radius:8px}
+.mt-block-program li span{display:inline-flex;gap:.25rem;margin-left:.55rem;flex-wrap:wrap}
+.mt-block-program li code{overflow-wrap:anywhere}
