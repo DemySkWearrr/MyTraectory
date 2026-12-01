@@ -539,6 +539,7 @@ body>header,body>main,body>footer{position:relative;z-index:1}
 }
 </style>
 <link rel="stylesheet" href="assignment-review.css">
+<link rel="stylesheet" href="teacher-journal.css">
 <link rel="stylesheet" href="graded-blocks.css">
 <link rel="stylesheet" href="student-completions.css">
 <link rel="stylesheet" href="deadlines.css">
@@ -736,11 +737,25 @@ body>header,body>main,body>footer{position:relative;z-index:1}
         <ul id="learningRoster"></ul>
       </details>
       <div class="teacher-nav" role="tablist" aria-label="Разделы кабинета учителя">
-        <button class="secondary" type="button" role="tab" aria-selected="true" id="teacherRosterTab" aria-controls="teacherRosterView">Ученики и группы</button>
+        <button class="secondary" type="button" role="tab" aria-selected="true" id="teacherJournalTab" aria-controls="teacherJournalView">Ведомость</button>
+        <button class="secondary" type="button" role="tab" aria-selected="false" id="teacherRosterTab" aria-controls="teacherRosterView">Ученики и группы</button>
         <button class="secondary" type="button" role="tab" aria-selected="false" id="teacherAddTab" aria-controls="teacherAddView">＋ Добавить ученика</button>
         <button class="secondary" type="button" role="tab" aria-selected="false" id="teacherReviewTab" aria-controls="teacherReviewView">Проверка работ</button>
       </div>
-      <section id="teacherRosterView" role="tabpanel" aria-labelledby="teacherRosterTab">
+      <section id="teacherJournalView" role="tabpanel" aria-labelledby="teacherJournalTab">
+        <h3>Ведомость по классам</h3>
+        <nav id="journalClasses" class="journal-classes" aria-label="Классы"></nav>
+        <div class="journal-controls">
+          <label>Предмет и уровень<select id="journalCourse"></select></label>
+          <label>Неделя<select id="journalWeek"></select></label>
+          <button type="button" class="secondary" id="journalRefresh">Обновить</button>
+          <button type="button" class="secondary" id="journalExport">Скачать CSV</button>
+        </div>
+        <p class="small">✓ зачтено · ↺ на доработке · … ждёт проверки · пусто — нет работы. Два зачтённых занятия за неделю дают 5. В журнал ничего не отправляется.</p>
+        <p class="small" id="journalNotice" role="status"></p>
+        <div id="journalGrid" class="journal-grid"></div>
+      </section>
+      <section id="teacherRosterView" class="hidden" role="tabpanel" aria-labelledby="teacherRosterTab">
       <div class="teacher-student-search" role="search" aria-label="Поиск ученика">
         <div class="teacher-search-field">
           <label for="teacherStudentSearch">Найти ученика по фамилии или имени</label>
@@ -865,6 +880,7 @@ body>header,body>main,body>footer{position:relative;z-index:1}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="assignment-review.js"></script>
+<script src="teacher-journal.js"></script>
 <script src="graded-blocks.js"></script>
 <script>
 "use strict";
@@ -5828,7 +5844,7 @@ const supabaseClient = window.supabase?.createClient(
 let user = null;
 let activeProfile = null;
 let track = "game";
-let lessonId = "g1";
+let lessonId = "";
 let cloudClassData = [];
 let previewMode = false;
 let previewReturnUser = null;
@@ -5845,6 +5861,7 @@ function usernameToEmail(username) {
 
   function init() {
   reviewMount();
+  journalMount();
   const activityAction = event => {
     if (event.isTrusted && !$("studentLessonCard").classList.contains("hidden")) void noteLearningActivity();
   };
@@ -5976,11 +5993,12 @@ function usernameToEmail(username) {
 
 function selectTeacherTab(tab) {
   if (!user || user.role !== "teacher" || previewMode) return;
-  for (const [key,stem] of [['roster','Roster'],['add','Add'],['review','Review']]) {
+  for (const [key,stem] of [['journal','Journal'],['roster','Roster'],['add','Add'],['review','Review']]) {
     $("teacher"+stem+"View").classList.toggle("hidden",tab!==key);
     $("teacher"+stem+"Tab").setAttribute("aria-selected",String(tab===key));
   }
   if(tab==='review')reviewRender();
+  if(tab==='journal')journalRender();
 }
 
 function showCreationPassword(visible) {
@@ -6380,7 +6398,7 @@ async function enterApp(profile, username) {
     $("lessonContent").innerHTML =
       '<div class="empty">Работы учеников и ведомость находятся ниже.</div>';
     reviewClear();
-    selectTeacherTab("roster");
+    selectTeacherTab("journal");
     await renderTeacher().catch(()=>{});
   } else {
     try {
@@ -8199,6 +8217,7 @@ async function renderTeacher() {
   }catch(error){
     if(user!==owner||!reviewRole())return;
     $("teacherStats").innerHTML='<p class="small">Не удалось загрузить учеников и работы. Проверь соединение и права учителя.</p>';
+    if (!$("teacherJournalView").classList.contains("hidden")) $("journalNotice").textContent="Не удалось обновить ведомость. Проверь соединение и повтори.";
     throw error;
   }
   const [enroll,extra,grades]=await Promise.allSettled([
