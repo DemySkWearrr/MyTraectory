@@ -37,6 +37,7 @@ function reviewMount(){
 }
 function reviewClear(){
   reviewRequest++;reviewProgressRows=[];reviewGradeRows=[];reviewArchiveRows=[];reviewPage=0;reviewMode='cloud';reviewServerAvailable=false;
+  journalClear();
   $('reviewList').replaceChildren();$('reviewCsv').value='';$('reviewName').value='';$('reviewFilter').value='todo';
   $('reviewTask').replaceChildren(new Option('Все задания','all'));$('reviewClass').value='all';$('reviewNotice').textContent='';$('reviewResultCount').textContent='';
 }
@@ -66,7 +67,7 @@ async function reviewLoadGrades(){
 }
 function reviewAcceptTeacherRows(progress,extra,grades,available){
   if(!reviewRole())return;
-  reviewProgressRows=[...progress,...extra];reviewGradeRows=grades;reviewServerAvailable=available;reviewRender();
+  reviewProgressRows=[...progress,...extra];reviewGradeRows=grades;reviewServerAvailable=available;reviewRender();journalRender();
 }
 function reviewCatalog(){
   const labels=new Map();
@@ -83,6 +84,8 @@ function reviewCloudRows(){
   return [...byKey.entries()].flatMap(([key,r])=>{
     const pupil=profiles.get(r.user_id);
     if(!pupil||!String(r.answer??'').trim())return [];
+    // Retired prototype IDs have no current lesson. Keep stored data intact.
+    if(/^g[0-9]+$/.test(r.lesson_id)&&!catalog.has(r.lesson_id))return [];
     const item= getCoursesForClass(pupil.classNumber,pupil.studyLevel,pupil.studyGroup,null,pupil.classLetter)[r.course_id]?.lessons.find(l=>l.id===r.lesson_id) || catalog.get(r.lesson_id);
     const title=(item?.title||r.lesson_id)+(r.kind==='ege_practice'?' · Короткий ответ ЕГЭ':r.kind==='algorithm_blocks'?' · Алгоритм из блоков':'');
     return [{...r,key,title,name:pupil.name,group:pupil.studyGroup,classKey:classKey(pupil.classNumber,pupil.classLetter)||'unassigned',className:teacherClassName(pupil.classNumber,pupil.classLetter),courseLabel:item?.course||catalog.get(r.lesson_id)?.course||r.course_id,taskKey:JSON.stringify([r.course_id,r.lesson_id,r.kind||'lesson'])}];
@@ -178,7 +181,7 @@ async function reviewSetGrade(button){
       if(extra)extra.completed=data.status==='correct';
     }
     if(pupil&&data.kind==='lesson'&&!data.legacy_completion)renderTeacherView();
-    reviewRender();
+    reviewRender();journalRender();
     const next=[...$('reviewList').querySelectorAll('.review-card')].find(d=>d.dataset.reviewKey===r.key);
     if(next){next.open=true;next.querySelector('summary')?.focus();}
     if(!next)$('reviewNotice').focus();
