@@ -8399,7 +8399,7 @@ const ALG_BLOCK_NAMES = {
 const ALG_BLOCK_HINTS = {
   input:'Ввод: программа получает значение от человека и запоминает его в переменной.',
   set:'Вычисление: справа формула, слева имя переменной, в которую сохраняется результат.',
-  print:'Вывод: покажи число, переменную или текст в обычных кавычках, например «"Готово"».',
+  print:'Вывод: покажи число, переменную или текст в кавычках. Несколько значений можно перечислить через запятую, например: "Привет,", name.',
   if:'Условие: проверь сравнение (например, n > 0). В ветке ДА выполняются одни команды, в НЕТ — другие.',
   for:'FOR: повтори действия для всех целых чисел от первой границы до второй включительно.',
   while:'WHILE: повторяй действия, пока условие верно. Обязательно меняй значение, влияющее на условие.'
@@ -8575,7 +8575,7 @@ function algPythonLines(blocks,level=0) {
 function algGeneratePython(blocks){return algPythonLines(blocks).join('\n')||'# Добавь блоки, и здесь появится код Python';}
 function algTokenize(source) {
   const tokens=[];let pos=0;
-  const reg=/^\s*(?:(\d+(?:\.\d+)?)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|([\p{L}_][\p{L}\p{N}_]*)|(\*\*|\/\/|==|!=|<=|>=|[()+\-*\/%<>]))/u;
+  const reg=/^\s*(?:(\d+(?:\.\d+)?)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|([\p{L}_][\p{L}\p{N}_]*)|(\*\*|\/\/|==|!=|<=|>=|[()+\-*\/%<>,]))/u;
   while(pos<source.length){
     if(/^\s*$/.test(source.slice(pos)))break;
     const m=source.slice(pos).match(reg);
@@ -8587,7 +8587,7 @@ function algTokenize(source) {
   return tokens;
 }
 const ALG_PRECEDENCE={or:1,and:2,'==':3,'!=':3,'>':3,'<':3,'>=':3,'<=':3,'+':4,'-':4,'*':5,'/':5,'//':5,'%':5,'**':6};
-function algParseExpression(source) {
+function algParseExpression(source, printArguments=false) {
   if(!String(source).trim())throw new Error('Выражение пустое. Введи число, имя переменной или формулу.');
   const tokens=algTokenize(String(source));let cursor=0;
   const peek=()=>tokens[cursor]?.value;
@@ -8618,7 +8618,16 @@ function algParseExpression(source) {
     }
     return left;
   }
-  const ast=parse(0);
+  let ast=parse(0);
+  if(printArguments){
+    const values=[ast];
+    while(peek()===','){
+      take();
+      if(cursor===tokens.length)break;
+      values.push(parse(0));
+    }
+    ast=values;
+  }
   if(cursor!==tokens.length)throw new Error(`Лишний элемент «${tokens[cursor].value}». Проверь выражение и скобки.`);
   return ast;
 }
@@ -8688,8 +8697,10 @@ function algRunBlocks(blocks,inputs) {
         env[node.variable]=expr(node.expression);
         step(node,`${node.variable} = ${algFormat(env[node.variable])}`);
       }else if(node.type==='print'){
-        const value=expr(node.expression);output.push(algFormat(value));
-        step(node,`Вывод: ${algFormat(value)}`);
+        const values=algParseExpression(node.expression,true);
+        const line=values.map(value=>algFormat(algEvaluate(value,env))).join(' ');
+        output.push(line);
+        step(node,`Вывод: ${line}`);
         if(output.length>80)throw new Error('Вывод превысил 80 строк. Похоже, алгоритм печатает слишком много.');
       }else if(node.type==='if'){
         const ok=Boolean(expr(node.condition));step(node,`Проверка «${node.condition}» → ${ok?'ДА':'НЕТ'}`);
