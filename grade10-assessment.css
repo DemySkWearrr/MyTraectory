@@ -1,0 +1,8 @@
+.grade10-task{border:1px solid #b6bdcd;border-radius:12px;margin:16px 0;padding:14px}
+.grade10-task textarea{display:block;width:100%;resize:vertical}
+.grade10-statement,.grade10-answer{white-space:pre-wrap;overflow-wrap:anywhere}
+#studentGrade10View{-webkit-user-select:none;user-select:none}
+#studentGrade10View textarea{-webkit-user-select:text;user-select:text}
+.grade10-watermark{font-size:.83em;font-weight:bold;padding:4px 0}
+#studentGrade10View button,#teacherGrade10View button{margin:4px}
+@media print{body:has(#studentGrade10View:not(.hidden)) *{visibility:hidden!important}}
