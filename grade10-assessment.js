@@ -3,7 +3,7 @@ let grade10Epoch=0;
 function grade10Reset() {
   grade10Epoch++;
   $('studentGrade10View').classList.add('hidden');
-  $('studentGrade10Tab').classList.toggle('hidden',!(user?.role==='student' && user.classNumber===10 && !previewMode));
+  $('studentGrade10Tab').classList.toggle('hidden',!(user?.role==='student' && user.classNumber===10 && user.studyLevel==='advanced' && !previewMode));
   $('studentGrade10Tab').classList.add('secondary');
   $('studentGrade10View').replaceChildren();
 }
@@ -39,20 +39,23 @@ function grade10RenderTasks(host,data,editable=false,answers=data.answers){
   }
 }
 async function grade10Student(action='status'){
-  if(user?.role!=='student'||user.classNumber!==10||previewMode)return;
+  if(user?.role!=='student'||user.classNumber!==10||user.studyLevel!=='advanced'||previewMode)return;
   const before=++grade10Epoch;const host=$('studentGrade10View');
   host.classList.remove('hidden');
   for(const id of ['studentWelcomeCard','studentResultsCard','studentLessonsCard','studentLessonCard','studentShowcaseView']) $(id).classList.add('hidden');
   for(const id of ['studentMyCoursesButton','studentShowcaseButton']) $(id).classList.add('secondary');
   $('studentGrade10Tab').classList.remove('secondary');
   $('showcaseStatus').textContent='';
-  const notice=grade10Title(host,'Проверочная · 10 класс');notice.textContent='Загрузка…';
+  const notice=grade10Title(host,'Проверочная · 10 класс · углублённый уровень');notice.textContent='Загрузка…';
   try {
     const data=await grade10Call(action);
     if(before!==grade10Epoch)return;
     if(data.submitted){notice.textContent='Работа сдана. Ответы приняты.';return;}
-    if(data.state!=='open'){notice.textContent=data.state==='closed'?'Приём ответов завершён.':'Учитель ещё не открыл работу.';
-      host.append(grade10Button('Проверить доступ',()=>grade10Student()));return;}
+    if(data.state!=='open'){notice.textContent=data.state==='closed'?'Приём ответов завершён.':'Работа откроется 15 декабря в 08:00 (МСК).';
+      host.append(grade10Button('Проверить доступ',()=>grade10Student()));
+      const at=Date.parse(data.opens_at);
+      if(data.state==='locked' && Number.isFinite(at)) setTimeout(()=>{if(before===grade10Epoch)grade10Student();},Math.max(5000,at-Date.now()+250));
+      return;}
     if(!data.tasks){notice.textContent='Вариант закрепится за твоим аккаунтом. Можно сохранить черновик и вернуться позже, пока работа открыта.';
       host.append(grade10Button('Открыть мой вариант',()=>grade10Student('start')));return;}
     notice.textContent=`Вариант № ${data.serial} · ${data.level==='advanced'?'углублённый':'базовый'} уровень · максимум 12 баллов.`;
@@ -78,12 +81,13 @@ async function grade10Student(action='status'){
 async function grade10Teacher(action='status'){
   if(user?.role!=='teacher'||previewMode)return;
   const host=$('teacherGrade10View'), before=++grade10Epoch;
-  const notice=grade10Title(host,'Проверочная · 10 класс');notice.textContent='Загрузка…';
+  const notice=grade10Title(host,'Проверочная · 10 класс · углублённый уровень');notice.textContent='Загрузка…';
   try {
     const data=await grade10Call(action);
     if(before!==grade10Epoch||host.classList.contains('hidden'))return;
-    notice.textContent=({locked:'Закрыта для учеников. Открой в начале урока.',open:'Открыта для 10 класса.',closed:'Приём ответов завершён.'})[data.state];
-    for(const [label,key] of [[data.state==='open'?'Завершить приём':'Открыть для 10 класса',data.state==='open'?'closed':'open'],['Пример: базовый','preview-basic'],['Пример: углублённый','preview-advanced'],['Сданные работы','results']]){
+    notice.textContent=({locked:'Откроется автоматически 15 декабря в 08:00 (МСК).',open:'Открыта для 10 класса.',closed:'Приём ответов завершён.'})[data.state];
+    for(const [label,key] of [[data.state==='open'?'Завершить приём':'Открыть для 10 класса',data.state==='open'?'closed':'open'],['Пример: углублённый','preview-advanced'],['Сданные работы','results']]){
+      if(data.state==='locked'&&key==='open')continue;
       host.append(grade10Button(label,()=>{if(['open','closed'].includes(key)&&!confirm(label+'?'))return;grade10Teacher(key);}));
     }
     if(data.tasks)grade10RenderTasks(host,data);
