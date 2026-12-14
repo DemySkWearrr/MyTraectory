@@ -674,9 +674,10 @@ body>header,body>main,body>footer{position:relative;z-index:1}
 
     <div class="card" id="studentCourseNavigation">
       <div class="row between"><div><h2 style="margin:0">Моё обучение</h2><p class="small" style="margin:3px 0">Школьная программа отдельно, дополнительные курсы — по желанию.</p></div>
-        <div class="row"><button id="studentMyCoursesButton" type="button">Мои курсы</button><button id="studentShowcaseButton" class="secondary" type="button">✦ Витрина курсов</button></div>
+        <div class="row"><button id="studentGrade10Tab" type="button" class="secondary hidden">Проверочная</button><button id="studentMyCoursesButton" type="button">Мои курсы</button><button id="studentShowcaseButton" class="secondary" type="button">✦ Витрина курсов</button></div>
       </div><p class="small" id="showcaseStatus" role="status"></p>
     </div>
+    <section class="card wide hidden" id="studentGrade10View" aria-label="Проверочная работа"></section>
     <section class="card hidden" id="studentShowcaseView" aria-label="Витрина дополнительных курсов">
       <div class="row between"><div><span class="pill">СВОБОДНЫЙ ВЫБОР</span><h2 style="margin:8px 0">Витрина курсов</h2><p class="small">Выбери проект, запишись и занимайся в своём темпе. Школьный план останется на месте.</p></div><span id="showcaseCourseCount" class="pill">9 направлений</span></div>
       <div class="showcase-search"><div><label for="showcaseCategory">Направление</label><select id="showcaseCategory"><option value="all">Все направления</option><option value="Автоматизация">Автоматизация</option><option value="Веб-разработка">Веб-разработка</option><option value="Программирование">Программирование</option><option value="3D и графика">3D и графика</option><option value="ИИ и творчество">ИИ и творчество</option><option value="Игры">Игры</option></select></div><div><label for="showcaseSearch">Поиск</label><input id="showcaseSearch" placeholder="Например, Python, бот или Blender"></div></div>
@@ -738,10 +739,12 @@ body>header,body>main,body>footer{position:relative;z-index:1}
       </details>
       <div class="teacher-nav" role="tablist" aria-label="Разделы кабинета учителя">
         <button class="secondary" type="button" role="tab" aria-selected="true" id="teacherJournalTab" aria-controls="teacherJournalView">Ведомость</button>
+        <button class="secondary" type="button" role="tab" aria-selected="false" id="teacherGrade10Tab" aria-controls="teacherGrade10View">Проверочная</button>
         <button class="secondary" type="button" role="tab" aria-selected="false" id="teacherRosterTab" aria-controls="teacherRosterView">Ученики и группы</button>
         <button class="secondary" type="button" role="tab" aria-selected="false" id="teacherAddTab" aria-controls="teacherAddView">＋ Добавить ученика</button>
         <button class="secondary" type="button" role="tab" aria-selected="false" id="teacherReviewTab" aria-controls="teacherReviewView">Проверка работ</button>
       </div>
+      <section id="teacherGrade10View" class="hidden" role="tabpanel" aria-labelledby="teacherGrade10Tab"></section>
       <section id="teacherJournalView" role="tabpanel" aria-labelledby="teacherJournalTab">
         <h3>Ведомость по классам</h3>
         <nav id="journalClasses" class="journal-classes" aria-label="Классы"></nav>
@@ -881,6 +884,8 @@ body>header,body>main,body>footer{position:relative;z-index:1}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="assignment-review.js"></script>
 <script src="teacher-journal.js"></script>
+<link rel="stylesheet" href="grade10-assessment.css">
+<script src="grade10-assessment.js"></script>
 <script src="graded-blocks.js"></script>
 <script>
 "use strict";
@@ -5862,6 +5867,7 @@ function usernameToEmail(username) {
   function init() {
   reviewMount();
   journalMount();
+  grade10Mount();
   const activityAction = event => {
     if (event.isTrusted && !$("studentLessonCard").classList.contains("hidden")) void noteLearningActivity();
   };
@@ -5993,12 +5999,14 @@ function usernameToEmail(username) {
 
 function selectTeacherTab(tab) {
   if (!user || user.role !== "teacher" || previewMode) return;
-  for (const [key,stem] of [['journal','Journal'],['roster','Roster'],['add','Add'],['review','Review']]) {
+  for (const [key,stem] of [['journal','Journal'],['roster','Roster'],['add','Add'],['review','Review'],['grade10','Grade10']]) {
     $("teacher"+stem+"View").classList.toggle("hidden",tab!==key);
     $("teacher"+stem+"Tab").setAttribute("aria-selected",String(tab===key));
   }
   if(tab==='review')reviewRender();
   if(tab==='journal')journalRender();
+  if(tab==='grade10')grade10Teacher();
+  else { grade10Epoch++; $('teacherGrade10View').replaceChildren(); }
 }
 
 function showCreationPassword(visible) {
@@ -6495,6 +6503,8 @@ async function logout() {
   }
 
   user = null;
+  grade10Reset();
+  $('teacherGrade10View').replaceChildren();
   activeProfile = null;
   cloudClassData = [];
   reviewClear();
@@ -9003,6 +9013,7 @@ function showJuniorWaitingRoom(){
 
 function showStudentCourseMode(mode) {
   if (!user || user.role !== 'student') return;
+  grade10Reset();
   studentCourseMode = mode === 'showcase' ? 'showcase' : 'mine';
   const catalog=studentCourseMode==='showcase';
   $('studentShowcaseView').classList.toggle('hidden',!catalog);
