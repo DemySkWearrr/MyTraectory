@@ -5,12 +5,13 @@
   const end=Date.parse('2027-01-11T00:00:00+03:00');
   if(Date.now()<start || Date.now()>=end)return;
 
+  const login=document.getElementById('login');
   const app=document.getElementById('app');
   const header=document.querySelector('body > header');
   const brand=header?.querySelector('.brand-book');
   const studentExam=document.getElementById('studentGrade10View');
   const teacherExam=document.getElementById('teacherGrade10View');
-  if(!app || !header || !brand || !studentExam || !teacherExam)return;
+  if(!login || !app || !header || !brand || !studentExam || !teacherExam)return;
 
   const art={
   "background": "<svg class=\"winter2027-decor-bg\" viewBox=\"0 0 820 780\" preserveAspectRatio=\"xMidYMid slice\" aria-hidden=\"true\"><g transform=\"translate(655 -10) scale(1.3)\" fill=\"none\" stroke=\"var(--pine)\" stroke-linecap=\"round\"><path d=\"M0 0Q41 26 121 41\" stroke-width=\"3\"/><path d=\"M6 8.818163074019441l-9-19m8 18l3 15m5-12l10-14\" stroke-width=\"2\"/><path d=\"M13 12.97998459167036l-9-19m8 18l3 15m5-12l10-14\" stroke-width=\"2\"/><path d=\"M20 16.09968943799849l-9-19m8 18l3 15m5-12l10-14\" stroke-width=\"2\"/><path d=\"M27 18.706148721743876l-9-19m8 18l3 15m5-12l10-14\" stroke-width=\"2\"/><path d=\"M34 20.991426821443085l-9-19m8 18l3 15m5-12l10-14\" stroke-width=\"2\"/><path d=\"M41 23.051247254758255l-9-19m8 18l3 15m5-12l10-14\" stroke-width=\"2\"/><path d=\"M48 24.941531628991832l-9-19m8 18l3 15m5-12l10-14\" stroke-width=\"2\"/><path d=\"M55 26.69831455354439l-9-19m8 18l3 15m5-12l10-14\" stroke-width=\"2\"/><path d=\"M62 28.346428346442522l-9-19m8 18l3 15m5-12l10-14\" stroke-width=\"2\"/><path d=\"M69 29.90384590650507l-9-19m8 18l3 15m5-12l10-14\" stroke-width=\"2\"/><path d=\"M76 31.384072393492854l-9-19m8 18l3 15m5-12l10-14\" stroke-width=\"2\"/><path d=\"M83 32.79756088491948l-9-19m8 18l3 15m5-12l10-14\" stroke-width=\"2\"/><path d=\"M90 34.1525987298185l-9-19m8 18l3 15m5-12l10-14\" stroke-width=\"2\"/><path d=\"M97 35.455888086465976l-9-19m8 18l3 15m5-12l10-14\" stroke-width=\"2\"/><path d=\"M104 36.71294049786805l-9-19m8 18l3 15m5-12l10-14\" stroke-width=\"2\"/></g><g transform=\"translate(-55 747) scale(1.5)\" fill=\"none\" stroke=\"var(--pine)\" stroke-linecap=\"round\"><path d=\"M0 0Q41 26 121 41\" stroke-width=\"3\"/><path d=\"M6 8.818163074019441l-9-19m8 18l3 15m5-12l10-14\" stroke-width=\"2\"/><path d=\"M13 12.97998459167036l-9-19m8 18l3 15m5-12l10-14\" stroke-width=\"2\"/><path d=\"M20 16.09968943799849l-9-19m8 18l3 15m5-12l10-14\" stroke-width=\"2\"/><path d=\"M27 18.706148721743876l-9-19m8 18l3 15m5-12l10-14\" stroke-width=\"2\"/><path d=\"M34 20.991426821443085l-9-19m8 18l3 15m5-12l10-14\" stroke-width=\"2\"/><path d=\"M41 23.051247254758255l-9-19m8 18l3 15m5-12l10-14\" stroke-width=\"2\"/><path d=\"M48 24.941531628991832l-9-19m8 18l3 15m5-12l10-14\" stroke-width=\"2\"/><path d=\"M55 26.69831455354439l-9-19m8 18l3 15m5-12l10-14\" stroke-width=\"2\"/><path d=\"M62 28.346428346442522l-9-19m8 18l3 15m5-12l10-14\" stroke-width=\"2\"/><path d=\"M69 29.90384590650507l-9-19m8 18l3 15m5-12l10-14\" stroke-width=\"2\"/><path d=\"M76 31.384072393492854l-9-19m8 18l3 15m5-12l10-14\" stroke-width=\"2\"/><path d=\"M83 32.79756088491948l-9-19m8 18l3 15m5-12l10-14\" stroke-width=\"2\"/><path d=\"M90 34.1525987298185l-9-19m8 18l3 15m5-12l10-14\" stroke-width=\"2\"/><path d=\"M97 35.455888086465976l-9-19m8 18l3 15m5-12l10-14\" stroke-width=\"2\"/><path d=\"M104 36.71294049786805l-9-19m8 18l3 15m5-12l10-14\" stroke-width=\"2\"/></g><g transform=\"translate(806 740) scale(-1.45)\" fill=\"none\" stroke=\"var(--pine)\" stroke-linecap=\"round\"><path d=\"M0 0Q41 26 121 41\" stroke-width=\"3\"/><path d=\"M6 8.818163074019441l-9-19m8 18l3 15m5-12l10-14\" stroke-width=\"2\"/><path d=\"M13 12.97998459167036l-9-19m8 18l3 15m5-12l10-14\" stroke-width=\"2\"/><path d=\"M20 16.09968943799849l-9-19m8 18l3 15m5-12l10-14\" stroke-width=\"2\"/><path d=\"M27 18.706148721743876l-9-19m8 18l3 15m5-12l10-14\" stroke-width=\"2\"/><path d=\"M34 20.991426821443085l-9-19m8 18l3 15m5-12l10-14\" stroke-width=\"2\"/><path d=\"M41 23.051247254758255l-9-19m8 18l3 15m5-12l10-14\" stroke-width=\"2\"/><path d=\"M48 24.941531628991832l-9-19m8 18l3 15m5-12l10-14\" stroke-width=\"2\"/><path d=\"M55 26.69831455354439l-9-19m8 18l3 15m5-12l10-14\" stroke-width=\"2\"/><path d=\"M62 28.346428346442522l-9-19m8 18l3 15m5-12l10-14\" stroke-width=\"2\"/><path d=\"M69 29.90384590650507l-9-19m8 18l3 15m5-12l10-14\" stroke-width=\"2\"/><path d=\"M76 31.384072393492854l-9-19m8 18l3 15m5-12l10-14\" stroke-width=\"2\"/><path d=\"M83 32.79756088491948l-9-19m8 18l3 15m5-12l10-14\" stroke-width=\"2\"/><path d=\"M90 34.1525987298185l-9-19m8 18l3 15m5-12l10-14\" stroke-width=\"2\"/><path d=\"M97 35.455888086465976l-9-19m8 18l3 15m5-12l10-14\" stroke-width=\"2\"/><path d=\"M104 36.71294049786805l-9-19m8 18l3 15m5-12l10-14\" stroke-width=\"2\"/></g><path fill=\"#e1f3fc\" transform=\"translate(718 106) scale(0.7)\" d=\"M0 -10 Q1 -1 9 0 Q1 1 0 10 Q-1 1 -9 0 Q-1 -1 0 -10Z\"/><path fill=\"#e1f3fc\" transform=\"translate(790 141) scale(0.6)\" d=\"M0 -10 Q1 -1 9 0 Q1 1 0 10 Q-1 1 -9 0 Q-1 -1 0 -10Z\"/><path fill=\"#e1f3fc\" transform=\"translate(22 92) scale(0.5)\" d=\"M0 -10 Q1 -1 9 0 Q1 1 0 10 Q-1 1 -9 0 Q-1 -1 0 -10Z\"/><path fill=\"#e1f3fc\" transform=\"translate(12 453) scale(0.55)\" d=\"M0 -10 Q1 -1 9 0 Q1 1 0 10 Q-1 1 -9 0 Q-1 -1 0 -10Z\"/><path fill=\"#e1f3fc\" transform=\"translate(807 469) scale(0.55)\" d=\"M0 -10 Q1 -1 9 0 Q1 1 0 10 Q-1 1 -9 0 Q-1 -1 0 -10Z\"/><path fill=\"#e1f3fc\" transform=\"translate(754 750) scale(0.8)\" d=\"M0 -10 Q1 -1 9 0 Q1 1 0 10 Q-1 1 -9 0 Q-1 -1 0 -10Z\"/><path fill=\"#e1f3fc\" transform=\"translate(100 746) scale(0.75)\" d=\"M0 -10 Q1 -1 9 0 Q1 1 0 10 Q-1 1 -9 0 Q-1 -1 0 -10Z\"/><path fill=\"#e1f3fc\" transform=\"translate(352 745) scale(0.48)\" d=\"M0 -10 Q1 -1 9 0 Q1 1 0 10 Q-1 1 -9 0 Q-1 -1 0 -10Z\"/><path fill=\"#e1f3fc\" transform=\"translate(534 759) scale(0.5)\" d=\"M0 -10 Q1 -1 9 0 Q1 1 0 10 Q-1 1 -9 0 Q-1 -1 0 -10Z\"/></svg>",
@@ -21,7 +22,7 @@
 };
   const css=document.createElement('style');
   css.textContent=`
-body.winter2027 {
+body:is(.winter2027,.winter2027-login) {
   --bg:#251820;--panel:#34232b;--panel2:#432c36;--text:#fff4ea;--muted:#ead1c1;
   --accent:#ffcb86;--border:#694e57;--green:#94e7b5;
   --school-board:#432730;--school-mint:#ffcb86;--school-rule:rgba(255,215,191,.075);
@@ -29,14 +30,14 @@ body.winter2027 {
   background:radial-gradient(ellipse at 92% 8%,#613448 0,transparent 58%),radial-gradient(ellipse at 0% 100%,#4b293a 0,transparent 52%),#251820;
 }
 .winter2027-banner,.winter2027-decor-bg,.winter2027-santa-hat,.winter2027-garland{display:none}
-body.winter2027 > header{position:relative;padding-top:42px;background:#34232b;border-bottom-color:#694e57}
+body:is(.winter2027,.winter2027-login) > header{position:relative;padding-top:42px;background:#34232b;border-bottom-color:#694e57}
 body.winter2027 #studentWelcomeCard{--muted:#ead1c1;border-color:#694e57}
-body.winter2027 .brand-book{color:#41241f}
-body.winter2027 .winter2027-garland{display:block;position:absolute;inset:0 0 auto;width:100%;height:35px;pointer-events:none}
-body.winter2027 .winter2027-brand-icon{position:relative;display:inline-flex;flex:none;align-items:center}
-body.winter2027 .winter2027-santa-hat{display:block;position:absolute;width:25px;height:20px;top:-11px;left:-9px;transform:rotate(-18deg);pointer-events:none}
-body.winter2027 .winter2027-decor-bg{display:block;position:fixed;inset:0;width:100%;height:100%;opacity:.58;pointer-events:none;z-index:0}
-body.winter2027 > main,body.winter2027 > footer,body.winter2027 > header{position:relative;z-index:1}
+body:is(.winter2027,.winter2027-login) .brand-book{color:#41241f}
+body:is(.winter2027,.winter2027-login) .winter2027-garland{display:block;position:absolute;inset:0 0 auto;width:100%;height:35px;pointer-events:none}
+body:is(.winter2027,.winter2027-login) .winter2027-brand-icon{position:relative;display:inline-flex;flex:none;align-items:center}
+body:is(.winter2027,.winter2027-login) .winter2027-santa-hat{display:block;position:absolute;width:25px;height:20px;top:-11px;left:-9px;transform:rotate(-18deg);pointer-events:none}
+body:is(.winter2027,.winter2027-login) .winter2027-decor-bg{display:block;position:fixed;inset:0;width:100%;height:100%;opacity:.58;pointer-events:none;z-index:0}
+body:is(.winter2027,.winter2027-login) > main,body:is(.winter2027,.winter2027-login) > footer,body:is(.winter2027,.winter2027-login) > header{position:relative;z-index:1}
 body.winter2027 .winter2027-banner {
   display:flex;flex-direction:column;justify-content:center;position:relative;isolation:isolate;overflow:hidden;
   min-height:186px;border:1px solid #7c5155;border-radius:17px;margin:0 0 16px;padding:22px 205px 22px 24px;
@@ -65,9 +66,38 @@ body.winter2027 .winter2027-banner {
 #winter2027Puzzle label{margin:8px 0 4px}
 #winter2027Puzzle .winter2027-actions{margin-top:12px}
 #winter2027Puzzle .winter2027-success{color:#94e7b5}
+/* Keep all form controls in the original DOM, with the same keyboard order. */
+.winter2027-login-art{display:none}
+body.winter2027-login:has(#login:not(.hidden)) > main{padding-top:clamp(16px,4vh,42px)}
+body.winter2027-login .school-sketches{opacity:.12;pointer-events:none}
+body.winter2027-login #login {
+  max-width:490px;margin:0 auto;border-radius:20px;padding:clamp(16px,4vw,25px);
+  border-color:#93626c;background:#34232b;box-shadow:0 12px 42px #1c101966;
+}
+body.winter2027-login #login > h1{font-size:clamp(24px,4vw,33px);margin:9px 0 5px}
+body.winter2027-login #login > h1 + p{margin:0 0 13px}
+body.winter2027-login #login input{background:#281b23;border-color:#946a76}
+body.winter2027-login #login input::placeholder{color:#c6a9ad}
+body.winter2027-login #login input:focus-visible,
+body.winter2027-login #login button:focus-visible{outline:2px solid #ffde9e;outline-offset:3px}
+body.winter2027-login #loginButton{min-width:110px}
+body.winter2027-login #loginError:empty{margin:0}
+body.winter2027-login .winter2027-login-art{
+  display:flex;flex-direction:column;justify-content:center;isolation:isolate;position:relative;overflow:hidden;
+  min-height:122px;margin:0 0 15px;padding:14px min(35vw,138px) 14px 14px;border:1px solid #94626c;border-radius:13px;
+  background:linear-gradient(112deg,#58303e,#432731 70%);color:#fff3e6;
+}
+.winter2027-login-art .winter2027-tree-scene{right:-2px;bottom:-6px;width:144px;height:124px}
+.winter2027-login-art .winter2027-hero-art{opacity:.46}
+.winter2027-login-art .winter2027-login-kicker{color:#ffcb86;font-size:10px;font-weight:800;letter-spacing:.13em}
+.winter2027-login-art .winter2027-login-greeting{margin:4px 0 0;font-size:clamp(18px,4vw,25px);line-height:1.16;font-weight:800;color:#fff4ea}
+@media(max-width:390px){
+  body.winter2027-login .winter2027-login-art{min-height:98px;padding-right:98px}
+  .winter2027-login-art .winter2027-tree-scene{right:-6px;width:116px;height:100px}
+}
 @media(max-width:700px){
- body.winter2027 > header{padding-top:32px}
- body.winter2027 .winter2027-garland{height:24px}
+ body:is(.winter2027,.winter2027-login) > header{padding-top:32px}
+ body:is(.winter2027,.winter2027-login) .winter2027-garland{height:24px}
  body.winter2027 .winter2027-banner{min-height:145px;padding:15px min(36vw,135px) 16px 15px}
  .winter2027-banner p{font-size:12px;line-height:1.45}
  .winter2027-tree-scene{right:0;width:135px;height:120px;opacity:.82}
@@ -81,6 +111,16 @@ body.winter2027 .winter2027-banner {
   icon.className='winter2027-brand-icon';
   brand.before(icon);icon.append(brand);icon.insertAdjacentHTML('beforeend',art.hat);
   document.body.insertAdjacentHTML('afterbegin',art.background);
+  const loginHero=art.hero.replaceAll('id="gg"','id="winterLoginGlow"').replaceAll('#gg','#winterLoginGlow')
+    .replaceAll('id="tex"','id="winterLoginDots"').replaceAll('#tex','#winterLoginDots');
+  login.insertAdjacentHTML('afterbegin',`
+    <div class="winter2027-login-art">
+      ${loginHero}${art.tree}
+      <span class="winter2027-login-kicker">ТЁПЛЫЙ ДЕКАБРЬ</span>
+      <p class="winter2027-login-greeting"></p>
+    </div>
+  `);
+  const greeting=login.querySelector('.winter2027-login-greeting');
   app.insertAdjacentHTML('afterbegin',`
     <section class="winter2027-banner" aria-labelledby="winter2027Title">
       ${art.hero}${art.tree}
@@ -119,14 +159,20 @@ body.winter2027 .winter2027-banner {
   };
   function sync(){
     const now=Date.now();
-    const active=now>=start && now<end && !app.classList.contains('hidden') &&
-      studentExam.classList.contains('hidden') && teacherExam.classList.contains('hidden');
+    const inSeason=now>=start && now<end;
+    const inApp=!app.classList.contains('hidden');
+    const onLogin=inSeason && !inApp && !login.classList.contains('hidden');
+    const active=inSeason && inApp && studentExam.classList.contains('hidden') &&
+      teacherExam.classList.contains('hidden');
+    document.body.classList.toggle('winter2027-login',onLogin);
     document.body.classList.toggle('winter2027',active);
     if(!active && puzzle.open)puzzle.close();
-    if(active)heading.textContent=now<Date.parse('2027-01-01T00:00:00+03:00')?'С наступающим!':'С Новым годом!';
+    const message=now<Date.parse('2027-01-01T00:00:00+03:00')?'С наступающим!':'С Новым годом!';
+    if(active)heading.textContent=message;
+    if(onLogin)greeting.textContent=message;
   }
   const watch=new MutationObserver(sync);
-  for(const node of [app,studentExam,teacherExam])watch.observe(node,{attributes:true,attributeFilter:['class']});
+  for(const node of [login,app,studentExam,teacherExam])watch.observe(node,{attributes:true,attributeFilter:['class']});
   document.addEventListener('visibilitychange',sync);
   setInterval(sync,60000);
   sync();
