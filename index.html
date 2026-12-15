@@ -5,6 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Моя траектория</title>
 <link rel="icon" type="image/svg+xml" href="./favicon.svg" sizes="any">
+<script>
+/* Seasonal favicon; dates match the Warm December theme (Moscow time). */
+(() => {
+  const icon = document.querySelector('link[rel="icon"]');
+  const normal = icon.getAttribute('href');
+  const start = Date.parse('2026-12-15T00:00:00+03:00');
+  const end = Date.parse('2027-01-11T00:00:00+03:00');
+  const refresh = () => {
+    const now = Date.now();
+    const href = now >= start && now < end ? './favicon-warm-december.svg' : normal;
+    if (icon.getAttribute('href') !== href) icon.setAttribute('href', href);
+  };
+  refresh();
+  if (Date.now() < end) document.addEventListener('visibilitychange', refresh);
+})();
+</script>
 <style>
 :root {
   --bg:#101522; --panel:#191f30; --panel2:#242d42;
