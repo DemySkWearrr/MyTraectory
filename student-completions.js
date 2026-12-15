@@ -151,3 +151,161 @@
   };
   sync();
 })();
+
+/* Student inbox. Reuse the authenticated own-grades RPC; never fetch the teacher queue. */
+(() => {
+  'use strict';
+  const host=$('studentMyCoursesButton');
+  if (!host) return;
+  host.insertAdjacentHTML('beforebegin',`<button id="studentNotificationsButton" class="secondary hidden" type="button" aria-haspopup="dialog">Уведомления <span id="studentNotificationsCount" class="hidden"></span></button>`);
+  $('studentCourseNavigation').after(document.createRange().createContextualFragment(`<dialog id="studentNotificationsDialog" aria-labelledby="studentNotificationsHeading">
+      <div class="row between"><h2 id="studentNotificationsHeading">Уведомления</h2><button id="studentNotificationsClose" class="secondary" type="button">Закрыть</button></div>
+      <p class="small" id="studentNotificationsStatus" role="status"></p>
+      <div class="row notification-actions">
+        <button id="studentNotificationsRefresh" class="secondary" type="button">Обновить</button>
+        <button id="studentNotificationsRead" class="secondary" type="button">Отметить все прочитанными</button>
+      </div>
+      <ul id="studentNotificationsList"></ul>
+    </dialog>`));
+  const trigger=$('studentNotificationsButton'), badge=$('studentNotificationsCount');
+  const dialog=$('studentNotificationsDialog'), list=$('studentNotificationsList');
+  const status=$('studentNotificationsStatus'), refresh=$('studentNotificationsRefresh');
+  const mark=$('studentNotificationsRead');
+  const maxItems=40, recentMs=14*86400000;
+  let owner=null, seen=Object.create(null), request=null, items=[], signature='';
+  let sourceRows=null, failed=false;
+  const account=()=>user?.role==='student'&&!previewMode ? user : null;
+  const storageKey=id=>'mt-reviewed-seen:v1:'+id;
+  const rowKey=r=>JSON.stringify([r.course_id,r.lesson_id]);
+  const token=r=>JSON.stringify([r.reviewed_at,r.revision,r.status]);
+
+  function adopt(next) {
+    if (owner===next) return;
+    if (dialog.open) dialog.close();
+    owner=next;
+    request=null; sourceRows=null; failed=false; items=[]; signature='';
+    seen=Object.create(null);
+    if (!next) return;
+    try {
+      const stored=JSON.parse(localStorage.getItem(storageKey(next.id))||'{}');
+      if (stored && typeof stored==='object' && !Array.isArray(stored)) Object.assign(seen,stored);
+    } catch {}
+  }
+
+  function records(rows,id) {
+    return [...(rows||[])].filter(r=>r?.user_id===id && r.kind==='lesson' && r.method==='teacher' &&
+      (r.status==='correct'||r.status==='incorrect') && Number.isFinite(Date.parse(r.reviewed_at)))
+      .sort((a,b)=>Date.parse(b.reviewed_at)-Date.parse(a.reviewed_at) || rowKey(a).localeCompare(rowKey(b)))
+      .slice(0,maxItems);
+  }
+
+  function node(tag,value,cls) {
+    const el=document.createElement(tag);
+    if (value) el.textContent=value;
+    if (cls) el.className=cls;
+    return el;
+  }
+
+  function render() {
+    adopt(account());
+    trigger.classList.toggle('hidden',!owner);
+    if (!owner) { list.replaceChildren(); badge.textContent=''; trigger.removeAttribute('aria-label'); badge.classList.add('hidden'); return; }
+    const rows=sourceRows || (owner.lessonReviews ? [...owner.lessonReviews.values()] : []);
+    items=records(rows,owner.id);
+    const fresh=r=>Date.now()-Date.parse(r.reviewed_at)<=recentMs && seen[rowKey(r)]!==token(r);
+    const unread=items.filter(fresh).length;
+    badge.textContent=String(unread);
+    badge.classList.toggle('hidden',!unread);
+    trigger.setAttribute('aria-label',unread?'Уведомления: непрочитанных '+unread:'Уведомления');
+    mark.hidden=!unread;
+    refresh.disabled=!!request;
+    status.textContent=request?'Проверяем новые уведомления…':
+      failed?'Не удалось обновить. Показаны последние загруженные уведомления.':
+      items.length?'Здесь результаты проверки заданий учителем.':'Пока нет уведомлений о проверке работ.';
+    if (!dialog.open) return;
+    const nextSignature=JSON.stringify(items.map(r=>[rowKey(r),token(r),r.feedback,fresh(r)]));
+    if (nextSignature===signature) return;
+    signature=nextSignature;
+    const catalog=reviewCatalog();
+    list.replaceChildren(...items.map(r=>{
+      const course=studentVisibleCourses()[r.course_id];
+      const details=catalog.get(r.lesson_id);
+      const lesson=course?.lessons.find(l=>l.id===r.lesson_id);
+      const li=node('li',null,'student-notification');
+      const heading=node('h3',lesson?.title||details?.title||'Задание');
+      const label=node('p',r.status==='correct'?'Зачтено':'На доработку','notification-state');
+      label.dataset.state=r.status;
+      if (fresh(r)) label.append(node('span','Новое','notification-new'));
+      const context=node('p',[course?.title||details?.course,reviewDate(r.reviewed_at)].filter(Boolean).join(' · '),'small');
+      li.append(label,heading,context);
+      if (r.feedback) li.append(node('p',r.feedback,'notification-feedback'));
+      return li;
+    }));
+  }
+
+  async function load() {
+    adopt(account());
+    if (!owner || request || document.hidden) return;
+    const who=owner, pending={};
+    request=pending; render();
+    try {
+      const result=await reviewLoadGrades();
+      if (account()!==who || request!==pending) return;
+      if (!result.available) throw Error('Grades unavailable');
+      sourceRows=result.rows;
+      failed=false;
+    } catch {
+      if (account()===who && request===pending) failed=true;
+    } finally {
+      if (request===pending) {request=null;render();}
+    }
+  }
+
+  trigger.addEventListener('click',()=>{
+    if (!account() || dialog.open) return;
+    dialog.showModal();
+    signature=''; render(); void load();
+  });
+  $('studentNotificationsClose').addEventListener('click',()=>dialog.close());
+  refresh.addEventListener('click',()=>void load());
+  mark.addEventListener('click',()=>{
+    if (!owner || account()!==owner) return;
+    const read=Object.fromEntries(items.map(r=>[rowKey(r),token(r)]));
+    seen=read;
+    try { localStorage.setItem(storageKey(owner.id),JSON.stringify(read)); } catch {}
+    refresh.focus();
+    render();
+  });
+  // Update on return to a visible tab and once per minute while studying.
+  document.addEventListener('visibilitychange',()=>{if (!document.hidden) void load();});
+  addEventListener('storage',e=>{
+    if (!owner || e.key!==storageKey(owner.id)) return;
+    try {
+      const updated=JSON.parse(e.newValue||'{}');
+      seen=updated && typeof updated==='object' && !Array.isArray(updated) ? updated : {};
+      render();
+    } catch {}
+  });
+  setInterval(()=>void load(),60000);
+  const renderCourses=renderStudentTracks;
+  renderStudentTracks=function(...args) {
+    const result=renderCourses.apply(this,args);
+    render();
+    return result;
+  };
+  const logoutAccount=logout;
+  logout=async function(...args) {
+    try { return await logoutAccount.apply(this,args); } finally { render(); }
+  };
+  const loadOwn=reviewLoadOwn;
+  reviewLoadOwn=async function(...args) {
+    const who=account();
+    const result=await loadOwn.apply(this,args);
+    if (who && account()===who && !who.reviewLoadError) {
+      sourceRows=null;
+      render();
+    }
+    return result;
+  };
+  render();
+})();

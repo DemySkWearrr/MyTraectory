@@ -6,3 +6,19 @@
 .student-completion-body {padding:4px 0}
 .student-completion-body pre {max-width:100%;max-height:28rem;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0;padding:10px;background:color-mix(in srgb,currentColor 7%,transparent);border-radius:8px}
 .student-completion-feedback {white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Student inbox: teacher review results. */
+#studentNotificationsCount:not(.hidden){display:inline-block;margin-inline-start:.35em;padding:0 .45em;border-radius:99px;background:var(--accent);color:#071126;font-weight:700}
+#studentNotificationsDialog{box-sizing:border-box;width:min(34rem,calc(100% - 24px));max-height:85dvh;margin:auto;padding:16px;border:1px solid var(--border);border-radius:16px;background:var(--panel2);color:var(--text);overflow:auto;overscroll-behavior:contain}
+#studentNotificationsDialog::backdrop{background:rgba(5,12,24,.7)}
+#studentNotificationsDialog h2{margin:0;font-size:1.3rem}
+#studentNotificationsDialog [hidden]{display:none}
+#studentNotificationsList{margin:12px 0 0;padding:0;list-style:none;display:grid;gap:8px}
+.student-notification{border:1px solid var(--border);border-radius:10px;padding:12px;overflow-wrap:anywhere}
+.student-notification h3{margin:4px 0;font-size:1rem}
+.student-notification p{margin:4px 0}
+.notification-state{font-weight:700}
+.notification-state[data-state=correct]{color:#87e8ae}
+.notification-state[data-state=incorrect]{color:#ffcf92}
+.notification-new{margin-inline-start:.6em;color:var(--text);font-size:.8rem;border:1px solid var(--border);border-radius:99px;padding:1px 6px}
+.notification-feedback{white-space:pre-wrap}
