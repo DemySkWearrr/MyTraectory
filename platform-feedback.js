@@ -12,6 +12,13 @@ document.addEventListener('DOMContentLoaded',()=>{
 #platformFeedbackDialog button{margin:4px}
 #platformFeedbackDialog article{padding:12px 0;border-top:1px solid #adb4c3}
 #platformFeedbackDialog article p{white-space:pre-wrap;overflow-wrap:anywhere}
+#teacherNotificationDialog{box-sizing:border-box;width:min(34rem,calc(100% - 24px));max-height:85dvh;margin:auto;padding:16px;border:1px solid var(--border);border-radius:16px;background:var(--panel2);color:var(--text);overflow:auto}
+#teacherNotificationDialog::backdrop{background:#101b3899}
+#teacherNotificationDialog:not([open]){display:none}
+#teacherNotificationDialog h2{margin:0;font-size:1.3rem}
+#teacherNotificationDialog .teacher-alert-row{padding:10px 0;border-top:1px solid var(--border)}
+#teacherNotificationDialog .teacher-alert-row p{margin:0 0 6px}
+#teacherNotificationButton{max-width:100%;white-space:normal}
 `);
   document.head.append(style);
   const dialog=make('dialog');dialog.id='platformFeedbackDialog';dialog.setAttribute('aria-labelledby','platformFeedbackHeading');
@@ -74,6 +81,7 @@ document.addEventListener('DOMContentLoaded',()=>{
       try{
         const {items}=await rpc('list',null,null,cursor);
         if(g!==generation)return;
+        if(cursor===null) void updateFeedbackCount(true,items);
         const shown=items.slice(0,30);
         if(cursor===null)host.replaceChildren();
         status.textContent=items.length?'':'Сообщений пока нет.';
@@ -87,7 +95,7 @@ document.addEventListener('DOMContentLoaded',()=>{
           if(!item.read_at){
             const seen=makeButton('Отметить прочитанным',async()=>{
               seen.disabled=true;
-              try{const res=await rpc('read',null,null,item.id);if(!res.changed)throw Error();if(g===generation){state.textContent=' · Прочитано';seen.remove();}}
+              try{const res=await rpc('read',null,null,item.id);if(!res.changed)throw Error();if(g===generation){state.textContent=' · Прочитано';seen.remove();void updateFeedbackCount(true);}}
               catch{if(g===generation){status.textContent='Не удалось обновить отметку.';seen.disabled=false;}}
             });
             card.append(seen);
@@ -101,4 +109,119 @@ document.addEventListener('DOMContentLoaded',()=>{
     dialog.append(makeButton('Обновить',()=>load()),host);
     load();
   }
+
+
+  // Keep the teacher's badge separate from the views it links to. Polling must
+  // not replace cards or discard a comment the teacher is typing.
+  const teacher=$('teacherPanel'), anchor=$('demoTeacherButton');
+  if(!teacher || !anchor)return;
+  const alertDialog=make('dialog');alertDialog.id='teacherNotificationDialog';
+  alertDialog.setAttribute('aria-labelledby','teacherNotificationHeading');
+  const alertButton=makeButton('Уведомления',()=>{
+    if(!alertAccount() || alertDialog.open)return;
+    alertDialog.showModal();
+    void refreshAlerts();
+  });
+  alertButton.id='teacherNotificationButton';alertButton.className='secondary hidden';
+  anchor.after(alertButton);teacher.append(alertDialog);
+  const title=make('h2','Уведомления');title.id='teacherNotificationHeading';
+  const header=make('div');header.className='row between';
+  header.append(title,makeButton('Закрыть',()=>alertDialog.close()));
+  const workText=make('p'),feedbackText=make('p'),note=make('p');
+  note.className='small';note.setAttribute('role','status');
+  const workSection=make('div'),feedbackSection=make('div');
+  workSection.className=feedbackSection.className='teacher-alert-row';
+  const workLink=makeButton('Открыть проверку работ',()=>{
+    if(!alertAccount())return;
+    alertDialog.close();
+    if($('teacherReviewTab').getAttribute('aria-selected')==='true' &&
+      [...$('reviewList').querySelectorAll('textarea')].some(field=>field.value!==field.defaultValue)){
+      $('teacherReviewTab').focus();return;
+    }
+    reviewMode='cloud';reviewPage=0;
+    for(const [id,value] of [['reviewClass','all'],['reviewTask','all'],['reviewFilter','todo'],['reviewName','']])$(id).value=value;
+    $('teacherReviewTab').click();$('teacherReviewTab').focus();
+    void reviewRefreshQueue();
+  });
+  const inboxLink=makeButton('Открыть вопросы и предложения',()=>{
+    if(!alertAccount())return;
+    alertDialog.close();open();
+  });
+  workLink.className=inboxLink.className='secondary';
+  workSection.append(workText,workLink);feedbackSection.append(feedbackText,inboxLink);
+  const reload=makeButton('Обновить',()=>void refreshAlerts());reload.className='secondary';
+  alertDialog.append(header,workSection,feedbackSection,reload,note);
+
+  const alertAccount=()=>reviewRole()&&!app.classList.contains('hidden') ? user : null;
+  let alertOwner=null, workCount=null, feedbackCount=null, workError=false, feedbackError=false;
+  let workJob=null, feedbackJob=null, workVersion=0, queueSignature='';
+  function adoptAlerts(){
+    const next=alertAccount();
+    if(next===alertOwner)return next;
+    if(alertDialog.open)alertDialog.close();
+    alertOwner=next;workCount=null;feedbackCount=null;workError=false;feedbackError=false;
+    workJob=null;feedbackJob=null;workVersion++;queueSignature='';
+    return next;
+  }
+  function paintAlerts(){
+    const active=adoptAlerts();
+    alertButton.classList.toggle('hidden',!active);
+    const total=(workCount||0)+(feedbackCount||0);
+    alertButton.textContent=total?'Уведомления · '+total:'Уведомления';
+    workText.textContent=workCount===null?'Новые работы: —':'Ждут проверки: '+workCount;
+    feedbackText.textContent=feedbackCount===null?'Новые сообщения: —':'Непрочитанные среди последних 31 сообщения: '+feedbackCount;
+    reload.disabled=!!workJob||!!feedbackJob;
+    note.textContent=workError||feedbackError?'Не все данные удалось обновить. Показаны последние доступные числа.':
+      workJob||feedbackJob?'Обновляем…':'Счётчики обновляются, пока кабинет открыт.';
+  }
+  function readQueueAlerts(){
+    if(!adoptAlerts()){paintAlerts();return;}
+    const rows=reviewCloudRows().filter(reviewNeedsTeacher);
+    const signature=JSON.stringify(rows.map(r=>[r.key,r.revision,r.submitted_at]));
+    if(signature!==queueSignature){
+      queueSignature=signature;workVersion++;workCount=rows.length;workError=false;
+    }
+    paintAlerts();
+  }
+  async function updateWorkCount(){
+    const viewer=adoptAlerts();
+    if(!viewer || workJob || document.hidden)return;
+    const job={}, version=workVersion;workJob=job;paintAlerts();
+    try{
+      const data=await reviewLoadGrades();
+      if(workJob!==job || alertAccount()!==viewer || workVersion!==version)return;
+      if(!data.available)throw Error('Grade service unavailable');
+      const current=new Set(data.rows.map(reviewRowKey));
+      const legacy=reviewCloudRows().filter(r=>r.status==='legacy'&&reviewNeedsTeacher(r)&&!current.has(r.key)).length;
+      workCount=legacy+data.rows.filter(reviewNeedsTeacher).length;workError=false;
+    }catch{if(workJob===job && alertAccount()===viewer)workError=true;}
+    finally{if(workJob===job){workJob=null;paintAlerts();}}
+  }
+  async function updateFeedbackCount(force=false,items=null){
+    const viewer=adoptAlerts();
+    if(!viewer || (feedbackJob&&!force) || document.hidden)return;
+    const job={};feedbackJob=job;paintAlerts();
+    try{
+      const rows=items??(await rpc('list')).items;
+      if(feedbackJob!==job || alertAccount()!==viewer)return;
+      if(!Array.isArray(rows))throw Error('Feedback unavailable');
+      feedbackCount=rows.filter(r=>!r.read_at).length;feedbackError=false;
+    }catch{if(feedbackJob===job && alertAccount()===viewer)feedbackError=true;}
+    finally{if(feedbackJob===job){feedbackJob=null;paintAlerts();}}
+  }
+  function refreshAlerts(){return Promise.all([updateWorkCount(),updateFeedbackCount()]);}
+  const originalRender=reviewRender;
+  reviewRender=function(...args){
+    const result=originalRender.apply(this,args);
+    readQueueAlerts();return result;
+  };
+  const teacherWatch=new MutationObserver(()=>{
+    const before=alertOwner;const next=adoptAlerts();paintAlerts();
+    if(next && next!==before)void refreshAlerts();
+  });
+  teacherWatch.observe(teacher,{attributes:true,attributeFilter:['class']});
+  teacherWatch.observe(app,{attributes:true,attributeFilter:['class']});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshAlerts();});
+  setInterval(()=>void refreshAlerts(),60000);
+  paintAlerts();void refreshAlerts();
 });
