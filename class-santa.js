@@ -100,6 +100,23 @@
   }
   function render(data, mark) {
     header();
+    if (data.preview && data.organizer) {
+      dialog.append(node('p','Предпросмотр для учителя. Учеников сюда пока не пускаем. Имена и пожелания в демо вымышленные.'));
+      if (!data.recipient) {
+        dialog.append(button('Прокрутить демо-лототрон', () => {
+          const balls=['Лада','Тимофей','Нина','Мила','Нестор','Марк','Алиса','Лев','Вера'];
+          const name=balls[Math.floor(Math.random()*balls.length)];
+          const shown={...data,balls,recipient:{name,wishlist:'Например, блокнот, ёлочная игрушка или набор наклеек.'}};
+          if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) render(shown,mark);
+          else animateDraw(shown,mark);
+        },''));
+      } else {
+        const box=node('div',null,'santa-result santa-reveal');
+        box.append(node('p','Демо: ты даришь подарок'),node('h3',data.recipient.name),node('p',data.recipient.wishlist,'santa-wish'));
+        dialog.append(box,button('Прокрутить снова',()=>render({...data,recipient:null},mark)));
+      }
+      return;
+    }
     dialog.append(node('p','Бюджет подарка: до 1 000 ₽. Пожелания увидит только твой Тайный Санта.'));
     const status = node('p', '', 'small'); status.setAttribute('role','status');
     const run = async (control, action, wishlist) => {
