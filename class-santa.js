@@ -14,14 +14,38 @@
   const dialog = node('dialog', null, 'santa-dialog');
   dialog.setAttribute('aria-labelledby', 'santa-title');
   document.body.append(dialog);
+  const notice = node('aside',null,'santa-notice hidden');
   const student = button('🎁 Тайный Санта', open), teacher = button('🎁 Тайный Санта', open);
   for (const [b, anchor] of [[student, 'studentMyCoursesButton'], [teacher, 'teacherGrade10Tab']]) {
     b.classList.add('hidden','santa-tab'); document.getElementById(anchor)?.after(b);
+  }
+  document.getElementById('studentCourseNavigation')?.append(notice);
+  const noticeKey=key=>'santa-8b-invitation-v1:'+key;
+  function invite(key){
+    try{if(localStorage.getItem(noticeKey(key)))return;}catch{}
+    const steps=node('ol');
+    for(const text of [
+      'Открой «Вишлист»: добавь несколько идей подарков. К каждой можно приложить ссылку. Нажми «Сохранить вишлист».',
+      'Перейди в «Лототрон» и нажми на барабан, чтобы узнать, кому даришь. Не раскрывай имя другим.',
+      'Выбери подарок до 1 000 ₽. Если пожеланий пока нет, загляни позже.'
+    ])steps.append(node('li',text));
+    notice.replaceChildren(node('strong','🎁 Ты участвуешь в Тайном Санте!'),steps,
+      button('Открыть Тайного Санту',open),button('Скрыть уведомление',()=>{
+        try{localStorage.setItem(noticeKey(key),'1');}catch{}
+        notice.classList.add('hidden');
+      }));
+    notice.classList.remove('hidden');
   }
   const css = node('style', `
     .santa-tab.secondary{position:relative;padding-top:16px;border-color:#c48548;background:linear-gradient(135deg,#612433,#421c27);color:#fff3de}
     .santa-tab::before,.santa-dialog::before{content:"";display:block;height:7px;background:radial-gradient(circle at 4px 3px,#ffd279 2px,transparent 3px) 0 0/32px 7px,radial-gradient(circle at 4px 3px,#f7919c 2px,transparent 3px) 16px 0/32px 7px;border-top:1px solid #b88758;border-radius:50%}
     .santa-tab::before{position:absolute;inset:4px 8px auto;pointer-events:none}.santa-dialog::before{margin-bottom:12px}
+    .santa-notice{margin-top:14px;padding:14px;border:1px solid #ca955e;border-radius:14px;background:rgba(120,49,52,.22)}
+    .santa-notice ol{padding-inline-start:22px;margin:8px 0 12px}.santa-notice button{margin:3px 6px 3px 0}
+    .santa-gifts{display:grid;gap:10px;margin:12px 0}.santa-gift{min-width:0;margin:0;padding:11px 13px 13px;border:1px solid var(--border);border-radius:12px;background:var(--panel2)}
+    .santa-gift legend{padding:0 7px;font-weight:700}.santa-gift label{font-size:13px;margin-top:6px}
+    .santa-gift .santa-remove{margin-top:10px;padding:5px 10px}.santa-link{color:var(--accent);display:inline-block;margin-top:5px}
+    .santa-gift-summary{padding-left:22px;margin:8px 0 14px}.santa-gift-summary li{margin:7px 0;overflow-wrap:anywhere}
     .santa-tabs{margin:12px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
     .santa-tabs button[aria-pressed=true]{background:#f2c57e;color:#392433;border-color:#f2c57e}
     .santa-machine{position:relative;display:block;margin:10px auto 0;padding:0;width:min(100%,330px);aspect-ratio:330/340;isolation:isolate;border:0;background:none!important;color:#fff5db;box-shadow:none;touch-action:manipulation}
@@ -62,13 +86,14 @@
     const key = profile && (role === 'teacher' || (role === 'student' && profile.class_number === 8 && profile.class_letter === 'b')) ? profile.id : '';
     if (key === identity) return;
     identity = key; ticket++;
-    student.classList.add('hidden'); teacher.classList.add('hidden');
+    student.classList.add('hidden'); teacher.classList.add('hidden');notice.classList.add('hidden');notice.replaceChildren();
     if (dialog.open) dialog.close();
     dialog.replaceChildren();
     if (!key) return;
     request('state').then(result => {
       if (identity === key && session()?.id === key && result?.available) {
         (role === 'teacher' ? teacher : student).classList.remove('hidden');
+        if(role==='student' && !result.preview)invite(key);
       }
     }).catch(() => {});
   }
@@ -118,7 +143,7 @@
     for(const [key,name] of [['wish','Вишлист'],['draw','Лототрон']]){
       const b=button(name,()=>{
         if(page===key)return;
-        const field=dialog.querySelector('textarea');if(field)draft=field.value;
+        const form=dialog.querySelector('.santa-gift-form');if(form)draft=readGifts(form);
         page=key;render(data,++ticket,true);
       });
       b.dataset.santaPage=key;b.setAttribute('aria-pressed',String(page===key));nav.append(b);
@@ -137,21 +162,90 @@
     panel.querySelector('.santa-wheel').addEventListener('animationend', once, {once:true});
     window.setTimeout(once,2500);
   }
+  function validLink(text){
+    try{
+      if(!/^https?:\/\//i.test(text) || /[\s\u0000-\u001f]/.test(text))return null;
+      const url=new URL(text);
+      return ['https:','http:'].includes(url.protocol)&&url.hostname&&!url.username&&!url.password ? url.href : null;
+    }catch{return null;}
+  }
+  function unpackGifts(raw){
+    if(!raw)return [];
+    try{const x=JSON.parse(raw);if(x?.v===1 && Array.isArray(x.gifts))return x.gifts.slice(0,8).filter(g=>g && typeof g.name==='string').map(g=>({name:g.name,url:typeof g.url==='string'?g.url:''}));}catch{}
+    return [{name:String(raw),url:''}];
+  }
+  function giftList(raw){
+    const gifts=unpackGifts(raw);
+    if(!gifts.length)return node('p','Пожеланий пока нет. Загляни позже.','small');
+    const ul=node('ul',null,'santa-gift-summary');
+    for(const gift of gifts){
+      const li=node('li',gift.name);
+      const link=validLink(gift.url);
+      if(link){
+        const a=node('a','Открыть ссылку','santa-link');a.href=link;a.target='_blank';a.rel='noopener noreferrer';
+        a.setAttribute('aria-label',`Открыть ссылку на подарок «${gift.name}»`);li.append(node('br'),a);
+      }
+      ul.append(li);
+    }
+    return ul;
+  }
+  function readGifts(form){
+    return Array.from(form.querySelectorAll('fieldset'),row=>({
+      name:row.querySelector('[data-gift-name]').value,url:row.querySelector('[data-gift-url]').value
+    }));
+  }
+  function giftForm(seed,status,run){
+    const form=node('form',null,'santa-gift-form'), cards=node('div',null,'santa-gifts'), controls=node('div',null,'row');
+    const submit=node('button','Сохранить вишлист');submit.type='submit';
+    const add=button('＋ Добавить подарок',()=>{
+      const items=readGifts(form);if(items.length>=8)return;
+      drawCards([...items,{name:'',url:''}]);cards.lastElementChild.querySelector('input').focus();
+    });
+    controls.append(add,submit);form.append(cards,controls);
+    function drawCards(items){
+      cards.replaceChildren();
+      items.forEach((item,i)=>{
+        const row=node('fieldset',null,'santa-gift'),name=node('input'),url=node('input');
+        row.append(node('legend',`Подарок ${i+1}`));
+        const nameLabel=node('label','Название подарка'),urlLabel=node('label','Ссылка на подарок (необязательно)');
+        name.id=`santa-gift-name-${i}`;name.dataset.giftName='';nameLabel.htmlFor=name.id;name.maxLength=120;name.value=item.name;
+        name.placeholder='Например, блокнот с точками';name.autocomplete='off';
+        url.id=`santa-gift-url-${i}`;url.dataset.giftUrl='';urlLabel.htmlFor=url.id;url.type='url';url.maxLength=1200;url.value=item.url;
+        url.placeholder='https://…';url.autocomplete='off';
+        row.append(nameLabel,name,urlLabel,url);
+        if(items.length>1) row.append(button('Убрать подарок',()=>{
+          drawCards(readGifts(form).filter((_,j)=>j!==i));(cards.children[Math.min(i,cards.children.length-1)]?.querySelector('input')??add).focus();
+        },'secondary santa-remove'));
+        cards.append(row);
+      });
+      add.disabled=items.length>=8;
+    }
+    drawCards(seed.length?seed:[{name:'',url:''}]);
+    form.addEventListener('submit',e=>{
+      e.preventDefault();
+      const gifts=readGifts(form).map(x=>({name:x.name.trim(),url:x.url.trim()})).filter(x=>x.name||x.url);
+      if(!gifts.length){status.textContent='Добавь хотя бы один подарок.';return;}
+      if(gifts.some(x=>!x.name||x.name.length>120)){status.textContent='Укажи название каждого подарка (до 120 символов).';return;}
+      if(gifts.some(x=>x.url&&!validLink(x.url))){status.textContent='Вставь ссылку, которая начинается с https:// или http://';return;}
+      run(submit,'save_gifts',JSON.stringify({v:1,gifts}));
+    });
+    return form;
+  }
   function render(data, mark, switched=false) {
     const panel=sections(data,mark,switched);
     const status=node('p','','small');status.setAttribute('role','status');
     const run=async(control,action,wishlist)=>{
       control.disabled=true;
       try{
-        const value=await request(action,wishlist);
+        const value=await request(action==='refresh_recipient'?'reveal':action,wishlist);
         if(!opened || mark!==ticket || !value?.available)return;
-        if(action==='save')draft=null;
+        if(action==='save_gifts')draft=null;
         if(action==='reveal' && value.recipient && value.balls?.length){animateDraw(value,mark,panel);return;}
         render(value,mark);
-        if(action==='save')dialog.querySelector('[role=status]').textContent='Вишлист сохранён.';
+        if(action==='save_gifts')dialog.querySelector('[role=status]').textContent='Вишлист сохранён.';
       }catch(e){
         if(!opened || mark!==ticket)return;
-        status.textContent=['Ещё не все заполнили пожелания','Список уже закрыт','Введи от 1 до 700 символов'].includes(e?.message)
+        status.textContent=['Ещё не все заполнили пожелания','Список уже закрыт','Введи от 1 до 700 символов','Добавь от 1 до 8 подарков','Укажи название каждого подарка','Вставь ссылку, которая начинается с https:// или http://','Список подарков слишком длинный'].includes(e?.message)
           ? e.message : 'Не удалось выполнить действие. Попробуй ещё раз.';
         control.disabled=false;
       }
@@ -159,16 +253,7 @@
     if(page==='wish'){
       panel.append(node('h3','Мой вишлист'),node('p','Бюджет до 1 000 ₽. Когда игра откроется, твои пожелания увидит только твой Тайный Санта.'));
       if(data.preview)panel.append(node('p','Приватный режим: сейчас вишлист доступен только тебе.','small'));
-      if(data.drawn){
-        panel.append(node('p',data.wishlist||'Нет пожеланий.','santa-wish'),node('p','После жеребьёвки вишлист уже не меняется.','small'));
-      }else{
-        const form=node('form'),label=node('label','Что я хочу получить'),field=node('textarea');
-        field.id='santa-wishlist';label.htmlFor=field.id;field.maxLength=700;field.required=true;field.value=draft??data.wishlist??'';
-        field.placeholder='Например: блокнот с точками, набор наклеек или чай с бергамотом.';
-        const submit=node('button','Сохранить вишлист');submit.type='submit';
-        form.append(label,field,submit);panel.append(form);
-        form.addEventListener('submit',e=>{e.preventDefault();const wish=field.value.trim();if(wish)run(submit,'save',wish);else status.textContent='Напиши хотя бы одно пожелание.';});
-      }
+      panel.append(giftForm(draft??unpackGifts(data.wishlist),status,run));
     }else{
       if(data.preview)panel.append(node('p','Демо для тебя: имена вымышленные, настоящие пары не меняются.','small'));
       if(data.recipient){
@@ -176,7 +261,8 @@
         panel.append(machine(data.balls??demoNames,again,false,true));
         const box=node('div',null,'santa-result santa-reveal');
         box.setAttribute('aria-live','polite');
-        box.append(node('p',data.preview?'Демо: ты даришь подарок':'Ты даришь подарок:'),node('h3',data.recipient.name),node('p',data.recipient.wishlist,'santa-wish'));
+        box.append(node('p',data.preview?'Демо: ты даришь подарок':'Ты даришь подарок:'),node('h3',data.recipient.name),giftList(data.recipient.wishlist));
+        if(!data.preview)box.append(button('Обновить вишлист',e=>run(e.currentTarget,'refresh_recipient')));
         if(again)box.append(button('Крутить ещё раз',()=>animateDraw({...data,recipient:{...data.recipient,name:demoNames[Math.floor(Math.random()*demoNames.length)]}},mark,panel)));
         panel.append(box);
       }else if(data.preview){
