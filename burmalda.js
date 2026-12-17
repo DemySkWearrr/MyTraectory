@@ -107,7 +107,7 @@
     layout.append(board,prizes);dialog.append(layout);
   }
   function student(d,mark,focus=null){
-    dialog.append(make('p','Логика, двоичные коды, шифры и кругозор. Без ставок: одно вращение раз в два часа.','bw-sub'));
+    dialog.append(make('p','Логика, двоичные коды, шифры и кругозор. Новое вращение доступно через два часа и только после правильного ответа на последнее задание.','bw-sub'));
     const grid=make('div',null,'bw-layout'), left=make('div',null,'bw-box bw-center'),right=make('div',null,'bw-box');
     const {stage,disk}=wheel();left.append(stage);
     if(d.justSpun&&d.items?.[0]){
@@ -116,10 +116,11 @@
     }
     const clock=make('p','','small'), status=make('p','','small');status.setAttribute('role','status');
     let busy=false;
+    const pending=d.pendingTaskId??null;
     const next=d.nextAt?Date.parse(d.nextAt):0;const offset=Date.parse(d.serverNow)-Date.now();
     const time=()=>Math.max(0,next-(Date.now()+offset));
     const spin=btn('Крутить колесо',async()=>{
-      if(busy||time()>0||!d.active)return;
+      if(busy||pending!==null||time()>0||!d.active)return;
       busy=true;spin.disabled=true;
       try{
         const fresh=await rpc('spin');
@@ -135,6 +136,7 @@
     },'');
     function tick(){
       if(!d.active||d.poolDone){clock.textContent=d.poolDone?'Ты уже прошёл весь банк заданий.':'Праздничный сезон завершён.';spin.disabled=true;return;}
+      if(pending!==null){clock.textContent='Чтобы крутить снова, реши последнее задание.';spin.disabled=true;return;}
       const seconds=Math.ceil(time()/1000);
       clock.textContent=seconds>0?`Следующее вращение через ${Math.floor(seconds/3600)} ч ${Math.floor(seconds/60)%60} мин ${seconds%60} с`:'Можно крутить.';
       spin.disabled=busy||seconds>0;
@@ -149,7 +151,7 @@
         if(item.id===d.items[0].id)right.append(make('p','✦ Выпал редкий купон на «5»!','bw-result'));
         continue;
       }
-      const section=make('details',null,'bw-box');section.open=item.id===(focus?.id??d.items.find(x=>!x.coupon)?.id);
+      const section=make('details',null,'bw-box');section.open=item.id===(focus?.id??pending??d.items.find(x=>!x.coupon)?.id);
       const summary=make('summary',`${item.solved?'✓ ':''}${item.category}`);section.append(summary,make('p',item.prompt));
       if(item.solved){section.append(make('p',item.explanation,'good'));}
       else{
