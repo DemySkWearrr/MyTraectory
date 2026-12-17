@@ -4,10 +4,14 @@
   const make=(tag,text=null,cls='')=>{const e=document.createElement(tag);if(text!==null)e.textContent=text;e.className=cls;return e;};
   const btn=(title,fn,cls='secondary')=>{const e=make('button',title,cls);e.type='button';e.addEventListener('click',fn);return e;};
   const dialog=make('dialog',null,'bw-dialog');dialog.setAttribute('aria-labelledby','bw-title');document.body.append(dialog);
-  const controls=[btn('🎡 Бурмалда',open,'secondary bw-tab hidden'),btn('🎡 Бурмалда',open,'secondary bw-tab hidden')];
-  ['studentMyCoursesButton','teacherGrade10Tab'].forEach((id,i)=>document.getElementById(id)?.after(controls[i]));
+  const entry=document.getElementById('burmaldaHeader');
+  if(!entry)return;
+  entry.addEventListener('click',open);
   document.head.append(make('style',`
-   .bw-tab.secondary{color:#ffebc1;background:linear-gradient(115deg,#284448,#623441);border-color:#bf8c60}
+   header .bw-tab.secondary{color:#ffebc1;background:linear-gradient(115deg,#284448,#623441);border:1px solid #bf8c60;white-space:nowrap;line-height:1.2;padding:.65rem .8rem}
+   header .bw-tab.secondary:hover{filter:brightness(1.16)}
+   header .bw-tab:focus-visible{outline:2px solid #ffe4a3;outline-offset:3px}
+   @media(max-width:430px){header .bw-tab.secondary{font-size:13px}}
    .bw-dialog{width:min(94vw,680px);max-height:88dvh;padding:clamp(14px,4vw,26px);border:1px solid #bd895d;border-radius:21px;background:var(--panel);color:var(--text);overflow:auto}
    .bw-dialog::backdrop{background:#120e21be}.bw-dialog h2{margin:0}
    .bw-sub{margin:8px 0 12px}.bw-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
@@ -23,7 +27,7 @@
    @media(max-width:620px){.bw-layout{grid-template-columns:1fr}.bw-stage{width:min(85%,275px)}}
    @media(prefers-reduced-motion:reduce){.bw-wheel{transition:none}}
   `));
-  let current='',safeVersion=0, timer=null,generation=0;
+  let current='', timer=null,generation=0;
   const session=()=>typeof activeProfile!=='undefined'&&typeof previewMode!=='undefined'&&!previewMode&&
     !document.getElementById('app')?.classList.contains('hidden')&&activeProfile&&!activeProfile.must_change_password?activeProfile:null;
   async function rpc(action,id=null,choice=null){
@@ -31,14 +35,10 @@
     if(error)throw error;return data;
   }
   function sync(){
-    const me=session(), role=me?.role;
-    const key=me&&(role==='teacher'||(role==='student'&&me.class_number===8&&me.class_letter==='b'))?me.id:'';
+    const me=session(),key=me?.id??'';
     if(current===key)return;
-    current=key;const v=++safeVersion;
-    controls.forEach(x=>x.classList.add('hidden'));
+    current=key;
     if(dialog.open)dialog.close();
-    if(!key)return;
-    rpc('state').then(d=>{if(d?.available&&current===key&&safeVersion===v)(role==='teacher'?controls[1]:controls[0]).classList.remove('hidden');}).catch(()=>{});
   }
   for(const id of ['app','teacherPanel','studentCourseNavigation']){
     const e=document.getElementById(id);
@@ -53,8 +53,22 @@
     const top=make('div',null,'row between');top.append(h,btn('Закрыть',()=>dialog.close()));dialog.replaceChildren(top);
   }
   async function open(){
-    if(dialog.open||!current||session()?.id!==current)return;
-    const mark=++generation;dialog.showModal();shell();const wait=make('p','Загружаем колесо…');dialog.append(wait);
+    if(dialog.open)return;
+    const me=session();
+    const mark=++generation;dialog.showModal();shell();
+    if(!me){
+      const guest=document.getElementById('login');
+      const loginVisible=guest&&!guest.classList.contains('hidden');
+      dialog.append(make('p',loginVisible?'Здесь праздничное колесо с задачками на логику, двоичные коды, шифры и кругозор. Чтобы играть, войди в личный кабинет.':'Вращения доступны в личном кабинете после входа и смены временного пароля.'));
+      if(loginVisible)dialog.append(btn('Ко входу',()=>{dialog.close();document.getElementById('username')?.focus();}));
+      return;
+    }
+    current=me.id;
+    if(me.role!=='teacher' && me.role!=='student'){
+      dialog.append(make('p','Это новогоднее колесо с головоломками для учеников платформы.'));
+      return;
+    }
+    const wait=make('p','Загружаем колесо…');dialog.append(wait);
     try{const d=await rpc('state');if(active(mark)&&d?.available)render(d,mark);else if(active(mark))wait.textContent='Колесо сейчас недоступно.';}
     catch{if(active(mark))wait.textContent='Не удалось загрузить колесо. Закрой окно и попробуй снова.';}
   }
@@ -70,7 +84,7 @@
     return {stage,disk};
   }
   function teacher(d,mark){
-    dialog.append(make('p',d.active?'Для 8Б. Купон не ставит оценку автоматически.':'Сезон завершён. Список уже выданных купонов остаётся доступным.','bw-sub'));
+    dialog.append(make('p',d.active?'Для всех классов. Купон не ставит оценку автоматически.':'Сезон завершён. Список уже выданных купонов остаётся доступным.','bw-sub'));
     const layout=make('div',null,'bw-layout'),board=make('div',null,'bw-box bw-center'),prizes=make('div',null,'bw-box');
     const {stage,disk}=wheel();board.append(stage);
     let rounds=0;board.append(btn('Покрутить демо',()=>{disk.style.transform=`rotate(${++rounds*1440-22.5}deg)`;}));
@@ -120,7 +134,7 @@
       }catch{if(active(mark)){busy=false;status.textContent='Не удалось прокрутить. Попробуй ещё раз.';tick();}}
     },'');
     function tick(){
-      if(!d.active){clock.textContent='Праздничный сезон завершён.';spin.disabled=true;return;}
+      if(!d.active||d.poolDone){clock.textContent=d.poolDone?'Ты уже прошёл весь банк заданий.':'Праздничный сезон завершён.';spin.disabled=true;return;}
       const seconds=Math.ceil(time()/1000);
       clock.textContent=seconds>0?`Следующее вращение через ${Math.floor(seconds/3600)} ч ${Math.floor(seconds/60)%60} мин ${seconds%60} с`:'Можно крутить.';
       spin.disabled=busy||seconds>0;
