@@ -78,3 +78,173 @@ async function mtBlockInit(lesson){
   };
   await load();
 }
+/* Separate assessment for 8Б. No variants or permissions are defined on the client. */
+let grade8bEpoch=0;
+function grade8bEligible(){
+  return user?.role==='student' && user.classNumber===8 && user.classLetter==='b' && !previewMode;
+}
+function grade8bReset(){
+  grade8bEpoch++;
+  $('studentGrade8bView').classList.add('hidden');
+  $('studentGrade8bTab').classList.toggle('hidden',!grade8bEligible());
+  $('studentGrade8bTab').classList.add('secondary');
+  $('studentGrade8bView').replaceChildren();
+}
+async function grade8bCall(action,answers=null){
+  const {data,error}=await supabaseClient.rpc('grade8b_assessment',{p_action:action,p_answers:answers});
+  if(error)throw error;
+  return data;
+}
+function grade8bRenderTasks(host,data,editable=false,answers=data.answers,preview=false){
+  const readers=[];
+  for(const [i,task] of data.tasks.entries()){
+    const box=grade10El('section','','grade10-task');
+    if(editable)box.append(grade10El('div',`Вариант № ${data.serial}`,'grade10-watermark'));
+    box.append(grade10El('h3',task.title));
+    if(i===0){
+      const [question,lines]=task.body.split('\n\n');
+      box.append(grade10El('p',question));
+      const chart=grade10El('div','','grade8b-chart');chart.setAttribute('aria-label','Линейная блок-схема');
+      for(const line of (lines||'').split('\n')){
+        const m=line.match(/^(Овал|Прямоугольник|Параллелограмм) «(.+)»$/);
+        const type=m?.[1];
+        chart.append(grade10El('div',m?.[2]||line.trim(),type==='Овал'?'grade8b-terminal':type==='Прямоугольник'?'grade8b-action':type==='Параллелограмм'?'grade8b-io':'grade8b-arrow'));
+      }
+      box.append(chart);
+    }else box.append(grade10El('pre',task.body,'grade10-statement'));
+    if((editable||preview)&&i>0){
+      const answer=grade10BlockEditor(answers?.[i],`Конструктор блок-схемы · задание ${i+1}`);
+      box.append(answer.root);readers.push(answer);
+    }else if(editable){
+      const field=document.createElement('textarea');
+      field.id='grade8b-answer-0';field.maxLength=8000;field.rows=3;
+      field.value=answers?.[0]||'';
+      const label=grade10El('label','Значения x и результат вывода');label.htmlFor=field.id;
+      box.append(label,field);
+      readers.push({root:field,value:()=>field.value});
+    }else if(answers){
+      const blocks=i>0&&grade10DecodeBlocks(answers[i]);
+      if(blocks?.length)box.append(grade10El('p','Собрано в конструкторе','pill'),grade10ReadDiagram(blocks));
+      else if(i===0&&answers[i])box.append(grade10El('pre',answers[i],'grade10-answer'));
+      else box.append(grade10El('p','Нет ответа','small'));
+    }else if(preview&&i===0)box.append(grade10El('p','Здесь ученик вводит значения x и результат.','small'));
+    host.append(box);
+  }
+  return readers;
+}
+async function grade8bStudent(action='status'){
+  if(!grade8bEligible())return;
+  const before=++grade8bEpoch;const host=$('studentGrade8bView');
+  host.classList.remove('hidden');
+  for(const id of ['studentWelcomeCard','studentResultsCard','studentLessonsCard','studentLessonCard','studentShowcaseView'])$(id).classList.add('hidden');
+  for(const id of ['studentMyCoursesButton','studentShowcaseButton'])$(id).classList.add('secondary');
+  $('studentGrade8bTab').classList.remove('secondary');$('showcaseStatus').textContent='';
+  const notice=grade10Title(host,'Проверочная · 8Б · Блок-схемы');notice.textContent='Загрузка…';
+  try{
+    const data=await grade8bCall(action);
+    if(before!==grade8bEpoch)return;
+    if(data.submitted){notice.textContent='Работа сдана. Ответы приняты.';return;}
+    if(data.state!=='open'){
+      notice.textContent=data.state==='closed'?'Приём ответов завершён.':'Работа откроется 18 декабря в 09:00 (МСК).';
+      host.append(grade10Button('Проверить доступ',()=>grade8bStudent()));
+      const at=Date.parse(data.opens_at);
+      if(data.state==='locked'&&Number.isFinite(at))setTimeout(()=>{if(before===grade8bEpoch)grade8bStudent();},Math.max(1000,at-Date.now()+350));
+      return;
+    }
+    if(!data.tasks){
+      notice.textContent='Вариант закрепится за твоим аккаунтом. Можно сохранить черновик и вернуться позже.';
+      host.append(grade10Button('Открыть мой вариант',()=>grade8bStudent('start')));return;
+    }
+    notice.textContent=`Вариант № ${data.serial} · 4 задания · максимум 12 баллов. В первом задании запиши ответ, в остальных собери блок-схемы.`;
+    const readers=grade8bRenderTasks(host,data,true);
+    const feedback=grade10El('p','','small');feedback.setAttribute('role','status');
+    const send=async submit=>{
+      let values;
+      try{values=readers.map((rd,i)=>{try{return rd.value();}catch(err){throw Error(`Задание ${i+1}: ${err.message}`);}});}
+      catch(err){feedback.textContent=err.message;return;}
+      const payload=Object.fromEntries(values.map((value,i)=>[i,value]));
+      if(new TextEncoder().encode(JSON.stringify(payload)).length>48000){feedback.textContent='Ответы слишком объёмные. Сократи выражения.';return;}
+      if(submit&&values.every(v=>!v.trim())){feedback.textContent='Оставь хотя бы один ответ.';return;}
+      if(submit&&!confirm((values.some(v=>!v.trim())?'За пустые ответы будет 0 баллов. ':'')+'Сдать работу окончательно? После сдачи ответы изменить нельзя.'))return;
+      const controls=[...host.querySelectorAll('button,textarea,input,select,fieldset')];controls.forEach(el=>el.disabled=true);
+      try{
+        const result=await grade8bCall(submit?'submit':'save',payload);
+        if(before!==grade8bEpoch)return;
+        if(result.submitted){grade10Title(host,'Работа принята').textContent='Ответы сохранены. Повторная сдача не нужна.';return;}
+        feedback.textContent=result.state==='open'?'Черновик сохранён.':'Приём ответов закрыт. Эти изменения не сохранены.';
+      }catch{feedback.textContent='Сохранить не удалось. Ответы остаются на экране; попробуй ещё раз.';}
+      finally{controls.forEach(el=>el.disabled=false);}
+    };
+    host.append(grade10Button('Сохранить черновик',()=>send(false)),grade10Button('Сдать работу',()=>send(true)),feedback);
+  }catch{if(before===grade8bEpoch)notice.textContent='Не удалось открыть работу. Проверь соединение или обратись к учителю.';}
+}
+async function grade8bTeacher(action='status'){
+  if(user?.role!=='teacher'||previewMode)return;
+  const host=$('teacherGrade8bView'),before=++grade8bEpoch;
+  const notice=grade10Title(host,'Проверочная · 8Б · Блок-схемы');notice.textContent='Загрузка…';
+  try{
+    const data=await grade8bCall(action);
+    if(before!==grade8bEpoch||host.classList.contains('hidden'))return;
+    notice.textContent=({locked:'Автоматическое открытие: 18 декабря, 09:00 (МСК).',open:'Открыта только для 8Б.',closed:'Приём ответов завершён.'})[data.state];
+    if(data.state!=='locked'){
+      const key=data.state==='open'?'closed':'open';
+      const text=key==='closed'?'Завершить приём':'Открыть приём снова';
+      host.append(grade10Button(text,()=>{if(confirm(text+'?'))grade8bTeacher(key);}));
+    }
+    host.append(grade10Button('Посмотреть пример',()=>grade8bTeacher('preview')),grade10Button('Сданные работы',()=>grade8bTeacher('results')));
+    if(data.tasks)grade8bRenderTasks(host,data,false,null,true);
+    if(data.results){
+      host.append(grade10El('p',`Сдано работ: ${data.results.length}.`),
+        grade10El('p','1 балл за каждый ожидаемый результат/промежуточное значение по критериям: №1 — верное начальное x, x после сложения, итог после умножения и вывод (последние вместе); №2/3 — ввод, верное условие с границами, правильные выводы в обеих ветках; №4 — начальное значение и условие, перемещение внутри цикла, один вывод после цикла.','small'));
+      for(const result of data.results){
+        const details=document.createElement('details');
+        details.append(grade10El('summary',`${result.name} · № ${result.serial}`));
+        grade8bRenderTasks(details,result);host.append(details);
+      }
+    }
+  }catch{if(before===grade8bEpoch)notice.textContent='Работа недоступна. Проверь соединение и настройку базы данных.';}
+}
+function grade8bMount(){
+  $('studentGrade8bTab').onclick=()=>grade8bStudent();
+  $('teacherGrade8bTab').onclick=()=>selectTeacherTab('grade8b');
+  const host=$('studentGrade8bView');
+  for(const event of ['copy','cut','dragstart','contextmenu','paste'])host.addEventListener(event,e=>e.preventDefault());
+}
+
+/* Install the dedicated 8Б surface after the platform has mounted its usual tabs. */
+document.addEventListener('DOMContentLoaded',()=>{
+  const baseStudentButton=$('studentGrade10Tab'),baseStudentView=$('studentGrade10View');
+  const baseTeacherButton=$('teacherGrade10Tab'),baseTeacherView=$('teacherGrade10View');
+  if(!baseStudentButton||!baseStudentView||!baseTeacherButton||!baseTeacherView||$('studentGrade8bTab'))return;
+  const css=document.createElement('link');
+  css.rel='stylesheet';css.href='grade8b-assessment.css?v=20261218';document.head.append(css);
+  function mountAfter(base,id){
+    const next=base.cloneNode(false);next.id=id;base.after(next);return next;
+  }
+  const stButton=mountAfter(baseStudentButton,'studentGrade8bTab');
+  stButton.textContent='Проверочная';stButton.classList.add('hidden');
+  const stView=mountAfter(baseStudentView,'studentGrade8bView');
+  stView.setAttribute('aria-label','Проверочная 8Б');stView.classList.add('hidden');
+  baseTeacherButton.textContent='Проверочная · 10';
+  const teButton=mountAfter(baseTeacherButton,'teacherGrade8bTab');
+  teButton.textContent='Проверочная · 8Б';teButton.setAttribute('aria-controls','teacherGrade8bView');
+  teButton.setAttribute('aria-selected','false');
+  const teView=mountAfter(baseTeacherView,'teacherGrade8bView');
+  teView.setAttribute('aria-labelledby','teacherGrade8bTab');teView.classList.add('hidden');
+  const originalTeacherSelect=selectTeacherTab;
+  selectTeacherTab=function(tab){
+    if(!user||user.role!=='teacher'||previewMode)return;
+    originalTeacherSelect(tab);
+    teView.classList.toggle('hidden',tab!=='grade8b');
+    teButton.setAttribute('aria-selected',String(tab==='grade8b'));
+    if(tab==='grade8b')grade8bTeacher();
+    else {grade8bEpoch++;teView.replaceChildren();}
+  };
+  const originalStudentReset=grade10Reset;
+  grade10Reset=function(){
+    originalStudentReset();
+    grade8bReset();
+    teView.classList.add('hidden');teView.replaceChildren();teButton.setAttribute('aria-selected','false');
+  };
+  grade8bMount();grade8bReset();
+});

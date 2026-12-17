@@ -1,0 +1,10 @@
+.grade8b-chart{max-width:100%;width:300px;display:grid;justify-items:center;gap:4px;margin:12px 0;text-align:center}
+.grade8b-terminal,.grade8b-action,.grade8b-io{min-width:140px;padding:8px 16px;border:1.5px solid currentColor;background:var(--surface,transparent);overflow-wrap:anywhere}
+.grade8b-terminal{border-radius:30px}
+.grade8b-action{border-radius:3px}
+.grade8b-io{transform:skewX(-10deg)}
+.grade8b-arrow{font-weight:700;line-height:1.05}
+#studentGrade8bView{-webkit-user-select:none;user-select:none}
+#studentGrade8bView textarea,#studentGrade8bView input{-webkit-user-select:text;user-select:text}
+#studentGrade8bView button,#teacherGrade8bView button{margin:4px}
+@media print{body:has(#studentGrade8bView:not(.hidden)) *{visibility:hidden!important}}
