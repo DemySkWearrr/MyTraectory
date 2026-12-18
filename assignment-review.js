@@ -11,7 +11,7 @@ const reviewDate=x=>Number.isFinite(Date.parse(x))?reviewClassFormatter.format(n
 const reviewNorm=x=>String(x??'').trim().toLocaleLowerCase('ru-RU').replaceAll('ё','е').replace(/\s+/g,' ');
 function reviewStatusText(r){
   if(r?.kind==='algorithm_blocks'&&Number.isInteger(r.mark))return 'Оценка '+r.mark+' · '+r.passed+'/'+r.total+' тестов';
-  return (reviewStatuses[r?.status]||'Без оценки')+(Number.isInteger(r?.mark)?' · оценка '+r.mark:'')+(r?.method==='automatic'?' · автоматически':r?.method==='teacher'?' · учителем':'');
+  return (reviewStatuses[r?.status]||'Без оценки')+(Number.isInteger(r?.mark)?' · '+r.mark:'')+(r?.method==='automatic'?' · автоматически':r?.method==='teacher'?' · учителем':'');
 }
 function reviewMount(){
   $('teacherReviewTab').addEventListener('click',()=>selectTeacherTab('review'));

@@ -1,5 +1,12 @@
 /* Teacher-only display of verified lesson results; never writes to Supabase. */
-let journalClass='', journalData=null;
+let journalClass='', journalData=null, journalDots=new Set(), journalDotOwner=null, journalDotChecked=0;
+async function journalRefreshDots(){
+  const owner=user;if(!reviewRole()||!supabaseClient)return;
+  if(journalDotOwner===owner&&Date.now()-journalDotChecked<45000)return;
+  journalDotOwner=owner;journalDotChecked=Date.now();
+  const {data,error}=await supabaseClient.rpc('mt_overdue_lesson_dots');
+  if(!error&&user===owner&&reviewRole()){journalDots=new Set((data||[]).map(reviewRowKey));journalRender();}
+}
 function journalMount(){
   $('teacherJournalTab').onclick=()=>selectTeacherTab('journal');
   $('journalClasses').onclick=e=>{
@@ -18,7 +25,7 @@ function journalMount(){
   $('journalExport').onclick=()=>journalExport();
 }
 function journalClear(){
-  journalClass='';journalData=null;
+  journalClass='';journalData=null;journalDots=new Set();journalDotOwner=null;journalDotChecked=0;
   for(const id of ['journalClasses','journalCourse','journalWeek','journalGrid','journalNotice'])$(id).replaceChildren();
 }
 function journalSubjects(students){
@@ -40,9 +47,9 @@ function journalLessonStatus(p,courseId,lessonId,grades,submitted){
   if(current?.status==='correct')return 'correct';
   if(current?.status==='incorrect')return 'incorrect';
   if(current?.status==='pending_review'||submitted.has(key))return 'pending';
-  return '';
+  return journalDots.has(key)?'overdue':'';
 }
-const journalLabels={correct:'✓ Зачтено',incorrect:'↺ На доработке',pending:'… На проверке','':''};
+const journalLabels={correct:'✓ Зачтено',incorrect:'↺ На доработке',pending:'… На проверке',overdue:'●','':''};
 function journalModel(subject,chosenWeek,gradeRows,progressRows){
   const groups=new Map(),grades=new Map(gradeRows.map(g=>[reviewRowKey(g),g]));
   const submitted=new Set(progressRows.filter(r=>String(r.answer??'').trim()).map(reviewRowKey));
@@ -56,7 +63,8 @@ function journalModel(subject,chosenWeek,gradeRows,progressRows){
     const results=weeks.map(([,lessons])=>{
       const statuses=lessons.map(({lesson})=>journalLessonStatus(p,subject.courseId,lesson.id,grades,submitted));
       const count=statuses.filter(x=>x==='correct').length;
-      return {statuses,count,mark:count>=2?5:''};
+      const taskMarks=lessons.map(({lesson})=>grades.get(reviewKey(p.id,subject.courseId,lesson.id))?.mark);
+      return {statuses,taskMarks,count,mark:count>=2?5:''};
     });
     return {name:p.name,results};
   });
@@ -64,6 +72,7 @@ function journalModel(subject,chosenWeek,gradeRows,progressRows){
 }
 function journalRender(){
   if(!reviewRole()||$('teacherJournalView').classList.contains('hidden'))return;
+  void journalRefreshDots().catch(()=>{});
   const grid=$('journalGrid'), notice=$('journalNotice'), classes=$('journalClasses');
   journalData=null;$('journalExport').disabled=true;grid.replaceChildren();
   const roster=new Map(CLASS_SELECT_OPTIONS.filter(([key])=>key).map(([key,name])=>[key,{name,students:[]}]));
@@ -92,11 +101,11 @@ function journalRender(){
   notice.textContent=`Ученики: ${model.rows.length} из ${group.students.length} в классе.`+
     (model.weeks.some(([,l])=>l.length===1)?' Если в плане недели только одно занятие, оценки по правилу двух зачётов нет.':'');
   journalData={...model,className:group.name,courseName:subject.title};$('journalExport').disabled=false;
-  grid.innerHTML=`<table><caption class="journal-sr">${esc(group.name)} · ${esc(subject.title)}</caption><thead><tr><th scope="col" rowspan="2" class="journal-name">Ученик</th>${model.weeks.map(([n,l])=>`<th scope="colgroup" colspan="${l.length+1}">Неделя ${n}</th>`).join('')}</tr><tr>${model.weeks.map(([,lessons])=>lessons.map(({lesson,number})=>`<th scope="col" title="${esc(lesson.title)}" aria-label="Занятие ${number}: ${esc(lesson.title)}">№ ${number}</th>`).join('')+'<th scope="col" class="journal-mark">Оценка</th>').join('')}</tr></thead><tbody>${model.rows.map((r,i)=>`<tr><th scope="row" class="journal-name">${i+1}. ${esc(r.name)}</th>${r.results.map(res=>res.statuses.map(status=>`<td data-state="${status}">${journalLabels[status]}</td>`).join('')+`<td class="journal-mark" title="Зачтено: ${res.count}">${res.mark}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  grid.innerHTML=`<table><caption class="journal-sr">${esc(group.name)} · ${esc(subject.title)}</caption><thead><tr><th scope="col" rowspan="2" class="journal-name">Ученик</th>${model.weeks.map(([n,l])=>`<th scope="colgroup" colspan="${l.length+1}">Неделя ${n}</th>`).join('')}</tr><tr>${model.weeks.map(([,lessons])=>lessons.map(({lesson,number})=>`<th scope="col" title="${esc(lesson.title)}" aria-label="Занятие ${number}: ${esc(lesson.title)}">№ ${number}</th>`).join('')+'<th scope="col" class="journal-mark">Оценка</th>').join('')}</tr></thead><tbody>${model.rows.map((r,i)=>`<tr><th scope="row" class="journal-name">${i+1}. ${esc(r.name)}</th>${r.results.map(res=>res.statuses.map((status,j)=>`<td data-state="${status}" ${status==='overdue'?'title="Просрочено: более 14 дней" aria-label="Не сдано более 14 дней"':''}>${journalLabels[status]}${status==='correct'&&Number.isInteger(res.taskMarks[j])?' · '+res.taskMarks[j]:''}</td>`).join('')+`<td class="journal-mark" title="Зачтено: ${res.count}">${res.mark}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 }
 function journalCsv({weeks,rows}){
   const header=['Ученик',...weeks.flatMap(([n,lessons])=>[...lessons.map(({number,lesson})=>`Неделя ${n} · № ${number} · ${lesson.title}`),`Оценка · неделя ${n}`])];
-  const values=rows.map(r=>[r.name,...r.results.flatMap(res=>[...res.statuses.map(s=>journalLabels[s]),res.mark])]);
+  const values=rows.map(r=>[r.name,...r.results.flatMap(res=>[...res.statuses.map((s,j)=>journalLabels[s]+(s==='correct'&&Number.isInteger(res.taskMarks[j])?' · '+res.taskMarks[j]:'')),res.mark])]);
   // Protect spreadsheets from interpreting names or titles as formulas.
   return '\uFEFF'+[header,...values].map(row=>row.map(v=>'"'+String(v).replace(/^[\t\r\n]|^\s*[=+\-@]/u,m=>"'"+m).replaceAll('"','""')+'"').join(';')).join('\r\n');
 }

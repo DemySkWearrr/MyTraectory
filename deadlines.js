@@ -209,6 +209,7 @@
         const title=document.createElement('strong');title.textContent=allowed[row.course_id].lessons.find(l=>l.id===row.lesson_id).title;
         const time=document.createElement('time');time.dateTime=row.due_at;time.textContent=displayDate(row.due_at);
         if(overdue)time.className='mt-deadline-overdue';
+        if(row.overdue_dot){title.prepend('● ');title.title='Работа не сдана более 14 дней';}
         detail.append(title,time);
         const open=document.createElement('button');open.className='secondary';open.type='button';open.textContent='Открыть занятие';
         open.onclick=()=>{
@@ -231,10 +232,11 @@
     pupilLoading=true;
     const token=++pupilSeq;
     try {
-      const {data,error}=await supabaseClient.rpc('mt_student_deadlines');
+      const [{data,error},dots]=await Promise.all([supabaseClient.rpc('mt_student_deadlines'),supabaseClient.rpc('mt_overdue_lesson_dots')]);
       if(id!==realRole('student') || token!==pupilSeq) return;
       if(error) {if(missing(error))pupilMissing=true;return;}
-      pupilRows=data||[];renderPupil();
+      const overdue=new Set((dots.data||[]).map(row=>JSON.stringify([row.course_id,row.lesson_id])));
+      pupilRows=(data||[]).map(row=>({...row,overdue_dot:overdue.has(JSON.stringify([row.course_id,row.lesson_id]))}));renderPupil();
     } catch { /* Stay quiet on a temporary network failure; retry when visible. */ }
     finally {if(token===pupilSeq)pupilLoading=false;}
   }
