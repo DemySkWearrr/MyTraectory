@@ -1,0 +1,20 @@
+.mt-assessment-hub{display:grid;gap:14px;min-width:0}
+.mt-assessment-hub h2,.mt-assessment-hub h3,.mt-assessment-hub p{margin:0}
+.mt-assessment-hub h2{font-size:clamp(23px,3vw,34px);line-height:1.13}
+.mt-assessment-kicker{display:block;color:var(--muted,#607081);font-size:11px;font-weight:800;letter-spacing:.13em}
+.mt-assessment-intro,.mt-assessment-type,.mt-assessment-demo{color:var(--muted,#607081)}
+.mt-assessment-filters{display:flex;flex-wrap:wrap;gap:8px}
+.mt-assessment-items{display:grid;gap:10px}
+.mt-assessment-card{display:flex;justify-content:space-between;align-items:center;gap:14px;border:1px solid var(--border,#d8e2eb);padding:15px 17px;border-radius:16px;background:var(--panel,#fff)}
+.mt-assessment-body{min-width:0;display:grid;gap:5px}
+.mt-assessment-body h3{line-height:1.2}
+.mt-assessment-type,.mt-assessment-state,.mt-assessment-demo{font-size:13px;font-weight:700}
+.mt-assessment-action{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px}
+.mt-assessment-state{display:inline-block;padding:6px 10px;border-radius:999px;background:#e8eef4;color:#34465e}
+.mt-assessment-state[data-tone='open']{background:#d6f2e7;color:#05513a}
+.mt-assessment-state[data-tone='done']{background:#d9ecfb;color:#113e62}
+.mt-assessment-empty{padding:20px;border:1px dashed var(--border,#d8e2eb);border-radius:16px}
+.mt-assessment-hub>button{justify-self:start}
+#studentGrade8bTab,#studentGrade10Tab{display:none!important}
+@media(max-width:580px){.mt-assessment-card{align-items:flex-start;flex-direction:column}.mt-assessment-action{justify-content:flex-start}.mt-assessment-filters button{font-size:13px}}
+

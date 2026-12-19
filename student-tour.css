@@ -1,0 +1,29 @@
+.mt-tour-eyebrow{margin:0;color:var(--accent);font-size:11px;line-height:1.35;font-weight:780;letter-spacing:.13em}
+.mt-tour-top,.mt-tour-actions,.mt-tour-replay{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.mt-tour-actions{justify-content:flex-end}
+#mtTourInvite,#mtTourPanel{box-sizing:border-box;color:var(--text);border:1px solid var(--border);border-radius:18px;background:var(--panel);padding:clamp(14px,3vw,20px);box-shadow:0 10px 38px #19101abe}
+#mtTourInvite{width:min(480px,calc(100% - 24px))}
+#mtTourInvite::backdrop{background:#15101db0}
+#mtTourInvite h2,#mtTourPanel h2{margin:6px 0;font-size:clamp(19px,3vw,24px)}
+#mtTourPanel p:not(.mt-tour-eyebrow){margin:0 0 8px;line-height:1.45;font-size:14px}
+#mtTourShade{position:fixed;inset:0;z-index:64;pointer-events:none;background:radial-gradient(circle at var(--mt-spot-x,50%) var(--mt-spot-y,50%),transparent calc(var(--mt-spot-r,54px) - 2px),#ffe3aa calc(var(--mt-spot-r,54px) - 1px) var(--mt-spot-r,54px),rgb(13 7 18 / .81) calc(var(--mt-spot-r,54px) + 1px))}
+#mtTourPanel{position:fixed;z-index:65;left:50%;bottom:max(12px,env(safe-area-inset-bottom),var(--mt-telegram-safe-bottom,0px));transform:translateX(-50%);width:min(475px,calc(100% - 20px));max-height:68dvh;overflow:auto;pointer-events:none}
+#mtTourPanel.mt-tour-top-dock{top:max(10px,env(safe-area-inset-top),var(--mt-telegram-safe-top,0px));bottom:auto}
+#mtTourShade[hidden],#mtTourPanel[hidden],#mtTourPanel [hidden],#mtUpdateNotice[hidden]{display:none!important}
+#mtTourPanel button{pointer-events:auto;padding:7px 10px;font-size:13px;min-height:36px}
+.mt-tour-point{touch-action:manipulation}
+#studentNotificationsDialog[data-mt-tour-inbox]{transform:none}
+body.mt-tour-running main{padding-bottom:min(65vh,360px)}
+body.mt-tour-running #platformFeedbackButton{visibility:hidden}
+.mt-tour-replay h2{margin:3px 0}
+#studentNotificationsDialog .mt-update-notice{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border:1px solid var(--border);background:var(--panel);padding:12px;margin:8px 0;border-radius:12px}
+.mt-update-notice h3,.mt-update-notice p{margin:2px 0}
+.mt-update-notice .mt-tour-eyebrow{color:var(--accent)}
+.mt-update-notice p:last-child{font-size:13px}
+#mtTourDemoBell[hidden],#mtTourDemoTg[hidden]{display:none!important}
+#mtTourDemoBell{width:44px;height:44px;padding:0;display:grid;place-items:center}
+#mtTourDemoBell svg{width:23px;height:23px}
+.mt-tour-demo #mtTelegramUnavailable{display:none!important}
+.mt-tour-demo-dialog{width:min(440px,calc(100% - 24px));padding:16px;border:1px solid var(--border);border-radius:16px;background:var(--panel2);color:var(--text)}
+.mt-tour-demo-dialog::backdrop{background:#121525b0}
+.mt-tour-demo-dialog h2{margin:0}

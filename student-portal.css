@@ -1,0 +1,78 @@
+/* Student account layout. Other account roles retain their existing layouts. */
+[hidden]#mtStudentNav,[hidden].mt-pane,#mtHeaderActions [hidden],#mtSettingsPane [hidden],#mtProfilePane [hidden]{display:none!important}
+#burmaldaHeader[hidden]{display:none!important}
+.mt-student-session #headerName,.mt-student-session #exit{display:none!important}
+#mtHeaderActions{justify-content:flex-end;min-width:0;gap:12px}
+#mtProfileMenu{position:relative;min-width:0}
+#mtProfileToggle{display:grid;grid-template-columns:minmax(0,1fr) 34px 8px;align-items:center;gap:9px;padding:4px 9px 4px 11px;min-height:44px;background:var(--panel2);border:1px solid var(--border)}
+#mtProfileToggle .mt-head-label{display:flex;flex-direction:column;justify-content:center;align-items:center;align-self:stretch;gap:2px;min-width:0;margin:0;padding:2px 0;text-align:center}
+#mtProfileToggle .mt-head-label b{display:block;max-width:min(23vw,245px);white-space:normal;overflow:visible;overflow-wrap:anywhere;font-size:13px;line-height:20px;margin:0}
+#mtProfileToggle .mt-head-label small{display:block;font-size:10px;line-height:15px;color:var(--muted);font-weight:550;margin:0}
+.mt-avatar{display:grid;place-items:center;flex:none;width:34px;height:34px;overflow:hidden;border-radius:50%;border:1px solid #bc9c653b;background:#667f6d;color:#fff4da}
+.mt-avatar svg{width:20px;height:20px}.mt-avatar img{width:100%;height:100%;object-fit:cover}
+.mt-avatar-large{width:86px;height:86px;background:linear-gradient(145deg,#84a189,#35584c);border:1px solid #d5c29375;box-shadow:0 6px 24px #151c1c42}
+.mt-avatar-large svg{width:46px;height:46px}
+.mt-down{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid currentColor;opacity:.78}
+#mtProfileToggle[aria-expanded=true] .mt-down{transform:rotate(180deg)}
+#mtProfilePopup{position:absolute;z-index:20;right:0;top:calc(100% + 9px);min-width:212px;padding:6px;border:1px solid var(--border);border-radius:14px;background:var(--panel);box-shadow:0 16px 35px #0f111db0}
+#mtProfilePopup button{display:flex;align-items:center;gap:9px;width:100%;padding:10px;text-align:left;background:transparent;color:var(--text);border-radius:8px;font-size:14px}
+#mtProfilePopup button+button:last-child{border-top:1px solid var(--border);border-radius:0 0 8px 8px;color:#ffb6a4}
+#mtProfilePopup button:hover{background:var(--panel2)}
+#mtProfilePopup svg,#mtStudentNav svg{width:20px;height:20px;flex:none}
+#studentNotificationsButton{display:grid;place-items:center;position:relative;width:44px;height:44px;padding:0}
+#studentNotificationsButton svg{width:23px;height:23px}
+#studentNotificationsButton #studentNotificationsCount:not(.hidden){position:absolute;inset:-4px -4px auto auto;display:grid;place-items:center;inline-size:20px;block-size:20px;min-inline-size:0;margin:0;padding:0;border:1px solid var(--panel);border-radius:50%;background:#ffcd8a;color:#40232b;font-size:11px;font-weight:750;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:0;text-align:center}
+#studentNotificationsCount > span{display:block;line-height:1;margin:0;padding:0;transform:translateY(3px)}
+.mt-student-session > header{z-index:4!important}
+#mtStudentNav{display:flex;gap:7px;align-items:stretch;width:fit-content;max-width:100%;margin:0 0 16px;padding:5px;border:1px solid var(--border);border-radius:14px;background:var(--panel)}
+#mtStudentNav button{display:flex;align-items:center;justify-content:center;gap:8px;background:transparent;color:var(--muted);font-size:14px;min-height:42px}
+#mtStudentNav button[aria-current=page]{background:var(--panel2);color:var(--text);box-shadow:inset 0 0 0 1px var(--border)}
+#app[data-mt-page]:not([data-mt-page=learning]) > .grid{display:none}
+#app[data-mt-page] #studentGrade10Tab,#app[data-mt-page] #studentGrade8bTab{display:none!important}
+#app[data-mt-page]:not([data-mt-page=learning]) > .winter2027-banner{display:none}
+.mt-pane{display:grid;gap:16px;min-width:0;--account-strong:#bfe9d4;--account-ink:#f7ecd9}
+body.winter2027 .mt-pane,body.winter2027-login .mt-pane{--account-strong:#f8cc93;--account-ink:#fff2e4}
+.mt-panel{background:var(--panel);border:1px solid var(--border);border-radius:18px;padding:clamp(16px,2.4vw,25px);min-width:0}
+.mt-profile-summary{display:flex;align-items:center;gap:20px;padding:clamp(18px,3vw,34px);background:radial-gradient(ellipse at 9% 0,#46695857,transparent 58%),var(--panel)}
+body.winter2027 .mt-profile-summary{background:radial-gradient(ellipse at 0 0,#906c4b50,transparent 55%),radial-gradient(ellipse at 94% 95%,#47645248,transparent 48%),var(--panel)}
+.mt-person-copy{flex:1;min-width:0}
+.mt-person-copy h1,.mt-section-head h1{font-size:clamp(26px,4vw,36px);line-height:1.12;letter-spacing:-.03em;color:var(--account-ink);margin:5px 0;overflow-wrap:anywhere}
+.mt-person-copy p,.mt-section-head p{margin:0}
+.mt-eyebrow,.mt-chip{color:var(--account-strong);font-size:11px;letter-spacing:.13em;font-weight:780}
+.mt-photo-actions{text-align:right}.mt-photo-actions>p{margin:4px 0 0}
+.mt-photo-label{display:inline-flex;align-items:center;min-height:42px;padding:0 11px;margin:0 0 3px;border:1px solid var(--border);border-radius:10px;cursor:pointer;background:var(--panel2);color:var(--text);font-size:14px;font-weight:640}
+.mt-photo-actions:focus-within .mt-photo-label{outline:2px solid currentColor;outline-offset:2px}
+.mt-visually-hidden{position:absolute!important;width:1px!important;height:1px!important;clip-path:inset(50%);overflow:hidden;padding:0!important}
+.mt-stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}
+.mt-stat{display:grid;gap:3px;align-content:start}.mt-stat-label{color:var(--muted);font-size:14px}
+.mt-stat strong{font-size:clamp(23px,3.8vw,33px);line-height:1.2;color:var(--account-ink)}
+.mt-stat small,.mt-course-row small{color:var(--muted);font-size:12px}
+.mt-section-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.mt-section-head h2{margin:3px 0;color:var(--account-ink)}
+.mt-course-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,150px) minmax(44px,max-content) auto;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--border)}
+.mt-course-row:first-child{margin-top:13px}.mt-course-row b{display:block;color:var(--account-ink);overflow-wrap:anywhere}.mt-course-row button{font-size:13px}
+.mt-course-row progress{appearance:none;display:block;width:100%;height:7px;border:0;border-radius:99px;background:var(--panel2);overflow:hidden}
+.mt-course-row progress::-webkit-progress-bar{background:var(--panel2)}.mt-course-row progress::-webkit-progress-value{background:var(--account-strong)}
+.mt-course-row progress::-moz-progress-bar{background:var(--account-strong)}
+.mt-settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.mt-settings-grid h2{margin:6px 0}.mt-settings-grid p{margin:5px 0 12px}
+#mtPasswordDialog{box-sizing:border-box;width:min(460px,calc(100% - 24px));max-height:85dvh;overflow:auto;border:1px solid var(--border);border-radius:18px;padding:20px;background:var(--panel);color:var(--text)}
+#mtPasswordDialog::backdrop{background:#101b388b}
+body.winter2027 #mtPasswordDialog{--account-strong:#f8cc93;--account-ink:#fff2e4;border-color:#946a76;background:radial-gradient(ellipse at 0 0,#8c53475e,transparent 54%),var(--panel)}
+body.winter2027 #mtPasswordDialog input{background:#281b23;border-color:#946a76}
+body.winter2027-login:has(#forcePassword:not(.hidden)) > main{padding-top:clamp(16px,4vh,42px)}
+body.winter2027-login #forcePassword{max-width:490px;margin:0 auto;border-radius:20px;padding:clamp(16px,4vw,25px);border-color:#93626c;background:#34232b;box-shadow:0 12px 42px #1c101966}
+body.winter2027-login #forcePassword :is(input,label){margin-block:4px}body.winter2027-login #forcePassword input{background:#281b23;border-color:#946a76}
+body.winter2027-login #forcePassword>button{margin-top:12px;color:#352027;background:#ffdc9b}
+body.winter2027-login #forcePassword>p:empty{margin:0}
+@media(max-width:700px){.mt-stat-grid{grid-template-columns:1fr 1fr}.mt-course-row{grid-template-columns:minmax(0,1fr) auto;gap:7px 10px}.mt-course-row progress{grid-row:2}.mt-course-row button{grid-column:2;grid-row:1}.mt-course-row>small{grid-row:2;text-align:right}#mtHeaderActions{gap:7px}#mtProfileToggle .mt-head-label b{max-width:29vw}#mtStudentNav{width:100%}#mtStudentNav button{flex:1;padding:7px 5px}}
+@media(max-width:500px){
+  .mt-student-session>header #mtHeaderActions{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto auto}
+  .mt-student-session #learningCount:not(.hidden){display:none!important}
+  .mt-student-session #burmaldaHeader{overflow:hidden;text-overflow:ellipsis;padding-inline:7px;font-size:12px}
+  #mtProfileToggle .mt-head-label b{max-width:30vw;font-size:12px;line-height:18px}
+  .mt-profile-summary{gap:12px;flex-wrap:wrap}.mt-avatar-large{width:62px;height:62px}.mt-avatar-large svg{width:33px;height:33px}
+  .mt-photo-actions{width:100%;text-align:left}.mt-settings-grid{grid-template-columns:1fr}#mtStudentNav button{font-size:13px}
+}
+html.mt-in-telegram body > header{padding-inline-start:max(16px,var(--mt-telegram-safe-left,0px));padding-inline-end:max(16px,var(--mt-telegram-safe-right,0px))}
+html.mt-in-telegram body{padding-bottom:var(--mt-telegram-safe-bottom,0px)}
+body:is(.winter2027,.winter2027-login){min-height:100vh}

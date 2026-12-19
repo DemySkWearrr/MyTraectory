@@ -6,6 +6,7 @@
   if(Date.now()<start || Date.now()>=end)return;
 
   const login=document.getElementById('login');
+  const force=document.getElementById('forcePassword');
   const app=document.getElementById('app');
   const header=document.querySelector('body > header');
   const brand=header?.querySelector('.brand-book');
@@ -121,6 +122,12 @@ body.winter2027-login .winter2027-login-art{
     </div>
   `);
   const greeting=login.querySelector('.winter2027-login-greeting');
+  if(force){
+    const artCopy=login.querySelector('.winter2027-login-art').innerHTML
+      .replaceAll('winterLoginGlow','winterPasswordGlow').replaceAll('winterLoginDots','winterPasswordDots');
+    force.insertAdjacentHTML('afterbegin','<div class="winter2027-login-art">'+artCopy+'</div>');
+    force.querySelector('.winter2027-login-greeting').textContent='Личный пароль';
+  }
   app.insertAdjacentHTML('afterbegin',`
     <section class="winter2027-banner" aria-labelledby="winter2027Title">
       ${art.hero}${art.tree}
@@ -161,7 +168,7 @@ body.winter2027-login .winter2027-login-art{
     const now=Date.now();
     const inSeason=now>=start && now<end;
     const inApp=!app.classList.contains('hidden');
-    const onLogin=inSeason && !inApp && !login.classList.contains('hidden');
+    const onLogin=inSeason && !inApp && (!login.classList.contains('hidden') || !force?.classList.contains('hidden'));
     const active=inSeason && inApp && studentExam.classList.contains('hidden') &&
       teacherExam.classList.contains('hidden');
     document.body.classList.toggle('winter2027-login',onLogin);
@@ -172,7 +179,7 @@ body.winter2027-login .winter2027-login-art{
     if(onLogin)greeting.textContent=message;
   }
   const watch=new MutationObserver(sync);
-  for(const node of [login,app,studentExam,teacherExam])watch.observe(node,{attributes:true,attributeFilter:['class']});
+  for(const node of [login,force,app,studentExam,teacherExam])watch.observe(node,{attributes:true,attributeFilter:['class']});
   document.addEventListener('visibilitychange',sync);
   setInterval(sync,60000);
   sync();

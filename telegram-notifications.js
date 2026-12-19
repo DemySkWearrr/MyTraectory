@@ -6,7 +6,8 @@ document.addEventListener('DOMContentLoaded',()=>{
   const make=(tag,label)=>{const e=document.createElement(tag);if(label)e.textContent=label;return e;};
   const btn=(label,action)=>{const e=make('button',label);e.type='button';e.className='secondary';e.onclick=action;return e;};
   const trigger=btn('Подключить Telegram',open);
-  trigger.hidden=true;trigger.id='studentTelegramButton';nav.querySelector('.row .row')?.append(trigger);
+  trigger.hidden=true;trigger.id='studentTelegramButton';
+  (document.getElementById('mtTelegramSlot') || nav.querySelector('.row .row'))?.append(trigger);
   const dialog=make('dialog');dialog.id='studentTelegramDialog';
   dialog.setAttribute('aria-label','Уведомления в Telegram');
   const style=make('style',`

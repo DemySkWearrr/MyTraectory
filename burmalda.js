@@ -36,6 +36,7 @@
   }
   function sync(){
     const me=session(),key=me?.id??'';
+    entry.hidden=!me;
     if(current===key)return;
     current=key;
     if(dialog.open)dialog.close();
@@ -55,14 +56,8 @@
   async function open(){
     if(dialog.open)return;
     const me=session();
+    if(!me)return;
     const mark=++generation;dialog.showModal();shell();
-    if(!me){
-      const guest=document.getElementById('login');
-      const loginVisible=guest&&!guest.classList.contains('hidden');
-      dialog.append(make('p',loginVisible?'Здесь праздничное колесо с задачками на логику, двоичные коды, шифры и кругозор. Чтобы играть, войди в личный кабинет.':'Вращения доступны в личном кабинете после входа и смены временного пароля.'));
-      if(loginVisible)dialog.append(btn('Ко входу',()=>{dialog.close();document.getElementById('username')?.focus();}));
-      return;
-    }
     current=me.id;
     if(me.role!=='teacher' && me.role!=='student'){
       dialog.append(make('p','Это новогоднее колесо с головоломками для учеников платформы.'));

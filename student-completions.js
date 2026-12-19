@@ -157,9 +157,13 @@
   'use strict';
   const host=$('studentMyCoursesButton');
   if (!host) return;
-  host.insertAdjacentHTML('beforebegin',`<button id="studentNotificationsButton" class="secondary hidden" type="button" aria-haspopup="dialog">Уведомления <span id="studentNotificationsCount" class="hidden"></span></button>`);
+  host.insertAdjacentHTML('beforebegin',`<button id="studentNotificationsButton" class="secondary hidden" type="button" aria-haspopup="dialog" aria-label="Уведомления"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/></svg><span id="studentNotificationsCount" class="hidden"><span aria-hidden="true"></span></span></button>`);
   $('studentCourseNavigation').after(document.createRange().createContextualFragment(`<dialog id="studentNotificationsDialog" aria-labelledby="studentNotificationsHeading">
       <div class="row between"><h2 id="studentNotificationsHeading">Уведомления</h2><button id="studentNotificationsClose" class="secondary" type="button">Закрыть</button></div>
+      <section id="mtUpdateNotice" class="mt-update-notice" hidden>
+        <div><p class="mt-tour-eyebrow">НОВОЕ НА ПЛАТФОРМЕ</p><h3>Личный кабинет и новая навигация</h3><p>Курсы, проверочные и настройки теперь в своих разделах.</p></div>
+        <button id="mtUpdateLaunch" type="button" class="secondary">Посмотреть обновление</button>
+      </section>
       <p class="small" id="studentNotificationsStatus" role="status"></p>
       <div class="row notification-actions">
         <button id="studentNotificationsRefresh" class="secondary" type="button">Обновить</button>
@@ -168,7 +172,10 @@
       <ul id="studentNotificationsList"></ul>
     </dialog>`));
   const trigger=$('studentNotificationsButton'), badge=$('studentNotificationsCount');
+  $('mtHeaderActions').insertBefore(trigger,$('exit'));
+  const countText=badge.firstElementChild;
   const dialog=$('studentNotificationsDialog'), list=$('studentNotificationsList');
+  document.body.append(dialog); // The inbox stays available when the course grid is hidden.
   const status=$('studentNotificationsStatus'), refresh=$('studentNotificationsRefresh');
   const mark=$('studentNotificationsRead');
   const maxItems=40, recentMs=14*86400000;
@@ -209,12 +216,12 @@
   function render() {
     adopt(account());
     trigger.classList.toggle('hidden',!owner);
-    if (!owner) { list.replaceChildren(); badge.textContent=''; trigger.removeAttribute('aria-label'); badge.classList.add('hidden'); return; }
+    if (!owner) { list.replaceChildren(); countText.textContent=''; trigger.removeAttribute('aria-label'); badge.classList.add('hidden'); return; }
     const rows=sourceRows || (owner.lessonReviews ? [...owner.lessonReviews.values()] : []);
     items=records(rows,owner.id);
     const fresh=r=>Date.now()-Date.parse(r.reviewed_at)<=recentMs && seen[rowKey(r)]!==token(r);
     const unread=items.filter(fresh).length;
-    badge.textContent=String(unread);
+    countText.textContent=String(unread);
     badge.classList.toggle('hidden',!unread);
     trigger.setAttribute('aria-label',unread?'Уведомления: непрочитанных '+unread:'Уведомления');
     mark.hidden=!unread;
@@ -233,11 +240,12 @@
       const lesson=course?.lessons.find(l=>l.id===r.lesson_id);
       const li=node('li',null,'student-notification');
       const heading=node('h3',lesson?.title||details?.title||'Задание');
-      const label=node('p',r.status==='correct'?'Зачтено':'На доработку','notification-state');
+      const label=node('p',r.status==='correct'?'Работа зачтена':'Работа на доработку','notification-state');
       label.dataset.state=r.status;
+      if (Number.isInteger(r.mark)) label.append(document.createTextNode(' · '+r.mark));
       if (fresh(r)) label.append(node('span','Новое','notification-new'));
       const context=node('p',[course?.title||details?.course,reviewDate(r.reviewed_at)].filter(Boolean).join(' · '),'small');
-      li.append(label,heading,context);
+      li.append(heading,label,context);
       if (r.feedback) li.append(node('p',r.feedback,'notification-feedback'));
       return li;
     }));
