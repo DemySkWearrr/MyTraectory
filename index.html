@@ -6762,7 +6762,7 @@ function setTrackButtons() {
 }
 
 function nextUnfinishedLesson() {
-  return studentVisibleCourses()[track]?.lessons.find(l => !user.progress[track]?.[l.id]?.done);
+  return studentVisibleCourses()[track]?.lessons.find(l => !l.practiceOnly && !user.progress[track]?.[l.id]?.done);
 }
 function renderLessonResume() {
   const course = studentVisibleCourses()[track];
@@ -6790,12 +6790,13 @@ function renderTrack() {
   if (!course) {renderLessonResume(); return;}
   const lessons = course.lessons;
   const progress = user.progress[track] || {};
-  const done = lessons.filter(l => progress[l.id]?.done).length;
-  const pct = Math.round(done / Math.max(lessons.length, 1) * 100);
+  const tracked = lessons.filter(l => !l.practiceOnly);
+  const done = tracked.filter(l => progress[l.id]?.done).length;
+  const pct = Math.round(done / Math.max(tracked.length, 1) * 100);
   renderLessonResume();
   $("percent").textContent = pct + "%";
   $("bar").style.width = pct + "%";
-  $("doneCount").textContent = `${done} / ${lessons.length}`;
+  $("doneCount").textContent = `${done} / ${tracked.length}`;
   $("points").textContent = studentScore() + " баллов";
   let lastWeek = 0;
   $("lessonList").innerHTML = `<p class="small">${esc(course.description)}</p>` + lessons.map(l => {
@@ -8014,7 +8015,7 @@ function getFilteredStudents() {
 
 function getStudentCompleted(student, course) {
   const lessons = getCoursesForClass(student.classNumber, student.studyLevel, student.studyGroup, null, student.classLetter)[course]?.lessons || [];
-  return lessons.filter(lesson => student.progress[course]?.[lesson.id]?.done).length;
+  return lessons.filter(lesson => !lesson.practiceOnly && student.progress[course]?.[lesson.id]?.done).length;
 }
 
 function getStudentAnswers(student, currentOnly = true) {
@@ -8045,7 +8046,7 @@ function renderStudentCard(student) {
   const archiveAnswers = getStudentAnswers(student, false);
   const id = esc(student.id);
   const progressLabels = Object.entries(courses).map(([key, item]) =>
-    `${esc(item.title)}: ${getStudentCompleted(student, key)}/${item.lessons.length}`).join(" · ");
+    `${esc(item.title)}: ${getStudentCompleted(student, key)}/${item.lessons.filter(l => !l.practiceOnly).length}`).join(" · ");
   const answerList = entries => entries.map(([lessonId, value]) => {
     const lesson = allLessons(student.classNumber, student.studyLevel, student.studyGroup, student.classLetter).find(item => item.id === lessonId);
     return `<p><b>${esc(lesson?.title || lessonId)}</b><br>${esc(value).replace(/\n/g,"<br>")}</p>`;
@@ -8054,7 +8055,7 @@ function renderStudentCard(student) {
     <div class="student-row">
       <div class="row between">
         <b>${esc(student.name)}</b>
-        <span class="pill">${completed}/${allLessons(student.classNumber, student.studyLevel, student.studyGroup, student.classLetter).length} модулей</span>
+        <span class="pill">${completed}/${allLessons(student.classNumber, student.studyLevel, student.studyGroup, student.classLetter).filter(l => !l.practiceOnly).length} модулей</span>
       </div>
       <p class="small">${teacherClassName(student.classNumber,student.classLetter)} · ${teacherGroupName(student.studyGroup,student.classNumber)} ·
         <b>${studyLevelName(student.studyLevel)}</b> · ${progressLabels || "Учебный план не назначен"} · Ответов: ${currentAnswers.length}</p>
@@ -8366,7 +8367,7 @@ async function renderTeacher() {
 function exportCSV() {
   const rows = [["Ученик", "Класс", "Группа", "Направление электива", "Уровень", "Завершено занятий", "Всего занятий", "Баллы", "Ответов по текущему плану"]];
   getFilteredStudents().forEach(student => {
-    const lessons = allLessons(student.classNumber, student.studyLevel, student.studyGroup, student.classLetter);
+    const lessons = allLessons(student.classNumber, student.studyLevel, student.studyGroup, student.classLetter).filter(l => !l.practiceOnly);
     const completed = lessons.filter(l => (student.progress.game?.[l.id]?.done || student.progress.ege?.[l.id]?.done)).length;
     rows.push([
       student.name,
@@ -9259,7 +9260,7 @@ void restoreSession();
 <script src="telegram-notifications.js?v=20261219"></script>
 <script src="student-assessments.js?v=20261219" defer></script>
 <script src="student-tour.js?v=20261219-release" defer></script>
-<script src="student-portal.js?v=20261219-password-session2" defer></script>
+<script src="student-portal.js?v=20261221-practice-progress" defer></script>
 <script src="warm-december-2027.js?v=20261219" defer></script>
 <script src="class-santa.js?v=20261217-gifts" defer></script>
 <script src="burmalda.js?v=20261219" defer></script>

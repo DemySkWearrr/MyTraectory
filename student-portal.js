@@ -84,7 +84,7 @@
     const who=account();if(!who)return;
     $('mtProfileTitle').textContent=who.name;
     $('mtProfileDetails').textContent=[nameClass(who),who.studyLevel?studyLevelName(who.studyLevel):'',who.studyGroup?'Группа '+who.studyGroup:''].filter(Boolean).join(' · ');
-    const courses=Object.entries(studentVisibleCourses()).map(([key,c])=>({key,c,total:c.lessons.length,done:c.lessons.filter(l=>who.progress[key]?.[l.id]?.done).length}));
+    const courses=Object.entries(studentVisibleCourses()).map(([key,c])=>({key,c,total:c.lessons.filter(l=>!l.practiceOnly).length,done:c.lessons.filter(l=>!l.practiceOnly&&who.progress[key]?.[l.id]?.done).length}));
     const total=courses.reduce((a,x)=>a+x.total,0), done=courses.reduce((a,x)=>a+x.done,0);
     const reviews=[...(who.lessonReviews?.values()||[])].filter(r=>r.kind==='lesson'||!r.kind);
     const reviewKnown=who.lessonReviews instanceof Map && who.reviewEnabled!==false;
