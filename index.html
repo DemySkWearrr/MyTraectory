@@ -915,10 +915,11 @@ body>header,body>main,body>footer{position:relative;z-index:1}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="assignment-review.js?v=20261218-grades"></script>
-<script src="teacher-journal.js?v=20261218-grades"></script>
+<script src="teacher-journal.js?v=20261221-a10-calendar"></script>
 <link rel="stylesheet" href="grade10-assessment.css">
 <script src="grade10-assessment.js?v=20261214-3"></script>
 <script src="graded-blocks.js?v=20261218-8b"></script>
+<script src="grade10-winter-plan.js?v=20261221"></script>
 <script>
 "use strict";
 
@@ -6729,7 +6730,7 @@ function renderStudentTracks() {
     ? (user.classNumber === 6 || user.classNumber === 7 ? 'Скоро появятся уроки по расписанию. А пока попробуй игровую разминку с роботом!' : 'Основной учебный план ещё не назначен. Но можно выбрать проект в «Витрине курсов».')
     : user.classNumber === 10
       ? user.studyLevel === 'advanced'
-        ? 'Углублённый триместр: 20 практических занятий по алгоритмам и циклам.'
+        ? 'Углублённый триместр: '+(courses.game?.lessons.length ?? 0)+' занятий по расписанию.'
         : 'Базовый триместр: 5 понятных занятий про алгоритмы и первые циклы.'
       : user.classNumber === 8 && user.classLetter === 'b'
         ? '8Б: программирование на Python · 21 занятие с теорией, примерами и практикой.'
@@ -7765,16 +7766,17 @@ ${guided11 ? guideTheory11(l) : `<h3>Подробная теория и объя
     ${['8a_school_03','8a_school_09'].includes(l.id) ? '<h3>Игровая лаборатория: робот на клетках</h3>'+juniorMarkup().replace(/^<div class="notice">.*?<\/div>\s*/s,'') : ''}
     ${track === "extra_python_tasks" ? tbLabMarkup(l) : ""}
     ${GUIDED_LABS[l.id] ? gdLabMarkup(l) : ""}
+    ${l.practiceOnly ? `<p class="notice">${l.calendarOnly ? "Запись в календаре. Результаты проверочной хранятся в «Промежуточном контроле»." : "Практика доступна. Отправка на проверку для этого занятия пока не подключена."}</p>` : ""}
     <h3>После объяснения — основная практика</h3><p>${esc(user.studyLevel === 'advanced' && l.taskAdvanced ? l.taskAdvanced : l.taskBasic || l.task)}</p>
     ${SHOWCASE_STARTERS[track] ? `<p class="notice">Для курса есть готовый стартовый файл: открой «Витрину курсов» и нажми «Шаблон проекта». Он скачивается прямо с платформы.</p>` : ''}
     ${algIsAvailable(l) ? algMarkup(l) : ''}
     ${mtBlockMarkup(l)}
     ${pager}
     <label for="answer">Твоё решение</label>
-    <textarea id="answer" ${previewMode ? 'readonly' : ''} placeholder="${previewMode ? 'В демо сохранение отключено' : 'Вставь код или напиши ход решения...'}">${esc(answer)}</textarea>
+    <textarea id="answer" ${previewMode || l.practiceOnly ? 'readonly' : ''} placeholder="${l.practiceOnly ? 'Выполни задание в тетради или редакторе Python' : previewMode ? 'В демо сохранение отключено' : 'Вставь код или напиши ход решения...'}">${esc(answer)}</textarea>
     <div class="row" style="margin-top:12px">
-      <button id="saveAnswer" ${previewMode ? 'disabled' : ''}>Сдать решение</button>
-      <button id="toggleDone" class="secondary ${user.reviewEnabled || user.reviewLoadError ? 'hidden' : ''}" ${previewMode ? 'disabled' : ''}>${p.done ? "Отменить выполнение" : "Отметить выполненным"}</button>
+      <button id="saveAnswer" ${previewMode || l.practiceOnly ? 'disabled' : ''} ${l.practiceOnly ? 'hidden' : ''}>Сдать решение</button>
+      <button id="toggleDone" ${l.practiceOnly ? 'hidden' : ''} class="secondary ${user.reviewEnabled || user.reviewLoadError ? 'hidden' : ''}" ${previewMode ? 'disabled' : ''}>${p.done ? "Отменить выполнение" : "Отметить выполненным"}</button>
     </div>
     <p id="message" class="small" role="status"></p>
     <p id="lessonReviewStatus" class="notice small" role="status" style="margin-top:10px" hidden></p>
@@ -7821,7 +7823,7 @@ ${guided11 ? guideTheory11(l) : `<h3>Подробная теория и объя
   });
 
   $("saveAnswer").addEventListener("click", async () => {
-    if (previewMode) return;
+    if (previewMode || l.practiceOnly) return;
     const button = $("saveAnswer");
     const message = $("message");
     const currentAnswer = $("answer").value;
@@ -8397,7 +8399,7 @@ function renderTeacherCourseOverview() {
       const course = COURSE_PLANS[classNumber][level];
       return `<section><h3 class="student-class-heading">${classNumber} класс · ${studyLevelName(level)}</h3>
         <p class="small">${esc(course.description)}</p>
-        <ol>${course.lessons.map(lesson => `<li>Неделя ${lesson.week}, занятие ${lesson.session}: ${esc(lesson.title)}</li>`).join("")}</ol></section>`;
+        <ol>${course.lessons.map(lesson => `<li>Неделя ${lesson.week}, занятие ${lesson.session}${lesson.scheduledDate ? " ("+esc(lesson.plannedDate)+")" : ""}: ${esc(lesson.title)}</li>`).join("")}</ol></section>`;
     }).join('');
   }).join('') + `<section><h3 class="student-class-heading">Элективы 10 класса · три годовые программы по 30 занятий</h3>
     <p class="small">Каждое направление рассчитано на 30 учебных недель. Одна группа выбирает один электив; занятия идут отдельно от обязательной программы.</p>
@@ -9246,6 +9248,7 @@ function gdInitLab(l){const lab=GUIDED_LABS[l.id],el=$('gdLab');if(!lab||!el)ret
 }
 
 
+if (typeof applyGrade10WinterPlan === "function") applyGrade10WinterPlan(COURSE_PLANS[10].advanced);
 init();
 initLessonNavigation();
 void restoreSession();
