@@ -6,11 +6,12 @@
   const person=ico('<circle cx="12" cy="8" r="3.1"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/>');
   const book=ico('<path d="M12 5.5c-2.5-1.5-5.5-1.8-9-1v14c3.5-.8 6.5-.5 9 1 2.5-1.5 5.5-1.8 9-1v-14c-3.5-.8-6.5-.5-9 1m0 0v14"/>');
   const checks=ico('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2m-6 10 2 2 4-5"/>');
+  const trainerIcon=ico('<path d="m9 6-6 6 6 6m6-12 6 6-6 6m-2-15-2 18"/>');
   const gear=ico('<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2m0-14-2 2M7 17l-2 2"/><circle cx="12" cy="12" r="7"/>');
   const exit=ico('<path d="M11 4H5v16h6m4-12 4 4-4 4m4-4H9"/>');
   header.insertAdjacentHTML('beforeend',`<div id="mtProfileMenu" hidden><button type="button" class="secondary mt-profile-button" id="mtProfileToggle" aria-expanded="false" aria-controls="mtProfilePopup"><span class="mt-head-label"><b id="mtHeaderStudent"></b><small id="mtHeaderClass"></small></span><span class="mt-avatar" data-mt-avatar>${person}</span><span class="mt-down" aria-hidden="true"></span></button><div id="mtProfilePopup" hidden><button type="button" data-mt-go="profile">${person} Личный кабинет</button><button type="button" data-mt-go="settings">${gear} Настройки</button><button type="button" data-mt-go="logout">${exit} Выйти</button></div></div>`);
   app.querySelector('.grid').insertAdjacentHTML('beforebegin',`
-    <nav id="mtStudentNav" aria-label="Разделы ученика" hidden><button type="button" data-mt-go="learning">${book} Обучение</button><button type="button" data-mt-go="assessments">${checks} Промежуточный контроль</button></nav>
+    <nav id="mtStudentNav" aria-label="Разделы ученика" hidden><button type="button" data-mt-go="learning">${book} Обучение</button><button type="button" data-mt-go="assessments">${checks} Промежуточный контроль</button><button type="button" data-mt-go="trainers">${trainerIcon} Тренажёры</button></nav>
     <section id="mtProfilePane" class="mt-pane" aria-labelledby="mtProfileTitle" hidden>
       <div class="mt-panel mt-profile-summary"><div class="mt-avatar mt-avatar-large" data-mt-avatar>${person}</div><div class="mt-person-copy"><p class="mt-eyebrow">ЛИЧНЫЙ КАБИНЕТ</p><h1 id="mtProfileTitle"></h1><p id="mtProfileDetails"></p></div><div class="mt-photo-actions"><label for="mtPhotoInput" class="mt-photo-label">Изменить фото</label><input id="mtPhotoInput" type="file" accept="image/jpeg,image/png,image/webp" class="mt-visually-hidden"><button id="mtRemovePhoto" type="button" class="secondary" hidden>Удалить фото</button><p class="small" id="mtPhotoStatus" role="status"></p></div></div>
       <div class="mt-stat-grid" id="mtStats"></div>
@@ -22,6 +23,7 @@
       <section class="mt-panel"><span class="mt-chip">БЕЗОПАСНОСТЬ</span><h2>Пароль</h2><p>При смене понадобится текущий пароль.</p><button id="mtPasswordOpen" class="secondary" type="button">Сменить пароль</button></section></div>
     </section>
     <section id="mtAssessPane" class="mt-pane" aria-label="Промежуточный контроль" hidden></section>
+    <section id="mtTrainersPane" class="mt-pane" aria-label="Тренажёры" hidden><div class="mt-panel"><div class="mt-section-head"><div><p class="mt-eyebrow">ПРАКТИКА</p><h1>Тренажёры</h1><p class="small">Тренируйся без оценок и отправки кода учителю.</p></div><a class="secondary" href="python-trainer.html?v=20261222" target="_blank" rel="noopener">Открыть отдельно ↗</a></div><div id="mtTrainersFrame"></div></div></section>
   `);
   const slot=$('mtTelegramSlot');
   if($('studentTelegramButton'))slot.append($('studentTelegramButton'));
@@ -103,7 +105,7 @@
     if(!courses.length)host.append(el('p','Курсы пока не назначены. Можно открыть витрину во вкладке «Обучение».','small'));
   }
   function navigate(next,focus=false,force=false){
-    if(!account()||!['profile','settings','learning','assessments'].includes(next))return;
+    if(!account()||!['profile','settings','learning','assessments','trainers'].includes(next))return;
     if(!force&&next===mode){if(next==='profile')renderProfile();return;}
     if(mode==='assessments'){
       if(!force&&window.MTStudentAssessments?.canLeave?.()===false)return;
@@ -114,6 +116,8 @@
     $('mtProfilePane').hidden=mode!=='profile';
     $('mtSettingsPane').hidden=mode!=='settings';
     $('mtAssessPane').hidden=mode!=='assessments';
+    $('mtTrainersPane').hidden=mode!=='trainers';
+    if(mode==='trainers'&&!$('mtTrainersFrame').querySelector('iframe')){const f=document.createElement('iframe');f.src='python-trainer.html?v=20261222';f.title='Тренажёр Python';f.style.cssText='display:block;width:100%;height:900px;border:0;border-radius:12px;margin-top:16px;background:#181c24';$('mtTrainersFrame').append(f);}
     for(const b of $('mtStudentNav').querySelectorAll('button')){
       if(b.dataset.mtGo===mode)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
     }
@@ -124,7 +128,7 @@
       else $('mtAssessPane').textContent='Не удалось открыть список работ. Обнови страницу.';
     }
     if(focus){
-      const target=mode==='profile'?$('mtProfileTitle'):mode==='settings'?$('mtSettingsTitle'):mode==='assessments'?$('mtAssessPane'):$('studentCourseNavigation').querySelector('h2');
+      const target=mode==='profile'?$('mtProfileTitle'):mode==='settings'?$('mtSettingsTitle'):mode==='assessments'?$('mtAssessPane'):mode==='trainers'?$('mtTrainersPane'):$('studentCourseNavigation').querySelector('h2');
       if(target){target.tabIndex=-1;target.focus({preventScroll:true});}
       window.scrollTo(0,0);
     }
@@ -135,6 +139,7 @@
       const who=account();
       if(who===owner)return;
       if(mode==='assessments')window.MTStudentAssessments?.close();
+      $('mtTrainersFrame').replaceChildren();
       owner=who; photoVersion++;photoBusy=false;
       pd.close();toggleMenu(false);paintAvatar(null);
       $('mtPhotoStatus').textContent='';$('mtPhotoInput').value='';$('mtPhotoInput').disabled=false;
@@ -143,7 +148,7 @@
       document.body.classList.toggle('mt-student-session',!!who);
       if(!who){
         mode='learning';delete app.dataset.mtPage;
-        for(const id of ['mtProfilePane','mtSettingsPane','mtAssessPane'])$(id).hidden=true;
+        for(const id of ['mtProfilePane','mtSettingsPane','mtAssessPane','mtTrainersPane'])$(id).hidden=true;
         $('mtHeaderStudent').textContent=$('mtHeaderClass').textContent='';
         for(const id of ['mtProfileTitle','mtProfileDetails','mtStats','mtProfileCourses'])$(id).replaceChildren();
         return;

@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Тренажёр Python | Моя траектория</title>
+<style>
+:root{color-scheme:dark;--bg:#181c24;--panel:#222733;--line:#393f51;--text:#f1f3f7;--muted:#a9b5c8;--accent:#a5e8c1;--warm:#f6cb90;--error:#ffb5a9;--code:#141922}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:1180px;margin:auto;padding:20px clamp(12px,3vw,32px) 25px}.hero{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(24px,4vw,36px);line-height:1.15;letter-spacing:-.04em;margin:4px 0 7px}p{margin:5px 0 12px}.eyebrow{font-size:11px;letter-spacing:.14em;color:var(--accent);font-weight:750}.muted{color:var(--muted);font-size:13px}.badge{border:1px solid var(--line);border-radius:8px;padding:6px 10px;color:var(--accent);font-size:12px;font-weight:700}
+.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 0}
+button,select{border:1px solid var(--line);border-radius:9px;font:inherit;font-weight:650;color:var(--text);background:var(--panel);padding:10px 12px;cursor:pointer;min-height:42px}
+button:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}button:hover:not(:disabled){filter:brightness(1.12)}button:disabled,select:disabled{opacity:.48;cursor:default}#runBtn{background:var(--accent);border-color:var(--accent);color:#15251d}#stopBtn{color:var(--error)}
+.workspace{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:12px;align-items:stretch}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;min-width:0}.bar{display:flex;align-items:center;justify-content:space-between;padding:10px 13px;border-bottom:1px solid var(--line);gap:8px}.bar label,.bar b{font-weight:700}.bar small{color:var(--muted);font-size:12px}
+.editorwrap{display:flex;min-width:0;background:var(--code);height:clamp(300px,50vh,450px)}
+#lines{margin:0;padding:13px 10px 13px 8px;min-width:42px;overflow:hidden;text-align:right;color:#7f8ba0;user-select:none;flex:none;border-right:1px solid var(--line)}
+#code,#lines,#output,#stdin{font:14px/1.65 ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;tab-size:4;white-space:pre}
+textarea{background:var(--code);color:var(--text);resize:vertical;border:0;border-radius:0;padding:13px;min-width:0;width:100%;margin:0;outline:none}
+#code{resize:none;overflow:auto;outline-offset:-2px;white-space:pre;overflow-wrap:normal;word-break:normal}
+.right{display:grid;grid-template-rows:auto minmax(220px,1fr);gap:12px;min-width:0}
+#stdin{display:block;min-height:96px;max-height:160px;white-space:pre-wrap}
+#output{margin:0;min-height:180px;max-height:300px;padding:13px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;color:var(--text);background:var(--code);height:calc(100% - 44px)}
+#output:empty:before{content:"После запуска здесь появится вывод программы.";color:#8290a4}
+.status{min-height:26px;margin:12px 0;color:var(--muted);font-size:13px}.status[data-tone="error"]{color:var(--error)}.status[data-tone="ok"]{color:var(--accent)}
+.tip{border-top:1px solid var(--line);padding-top:12px;color:var(--muted);font-size:13px}.tip code{color:var(--warm)}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}iframe[hidden]{display:none}
+@media(max-width:720px){main{padding:10px 10px 16px}.workspace{grid-template-columns:1fr}.editorwrap{height:300px}.right{grid-template-rows:auto auto}.toolbar button,.toolbar select{font-size:13px;padding:9px}.bar small{font-size:11px}#output{height:auto;min-height:130px;max-height:190px}#stdin{min-height:85px}}
+</style>
+</head>
+<body>
+<main>
+<header class="hero"><div><div class="eyebrow">ТРЕНАЖЁРЫ</div><h1>Python: практикум</h1><p class="muted">Пиши код, вводи данные и сразу проверяй результат. Установка не нужна.</p></div><div class="badge">Учебный режим · без библиотек</div></header>
+<div class="toolbar">
+<button id="runBtn" type="button">▶ Запустить</button><button id="stopBtn" type="button" disabled>■ Остановить</button>
+<label class="sr" for="example">Примеры программ</label><select id="example"><option value="">Примеры…</option><option value="hello">Первый запуск</option><option value="minimum">Минимум и максимум</option><option value="loop">Цикл for</option><option value="condition">Условие if</option><option value="blank">Пустая программа</option></select>
+<button id="copyBtn" type="button">Копировать код</button>
+<button id="clearBtn" type="button">Очистить вывод</button>
+</div>
+<div class="workspace">
+<section class="card"><div class="bar"><label for="code">main.py</label><small>Tab — отступ · Ctrl + Enter — запуск</small></div><div class="editorwrap"><pre id="lines" aria-hidden="true">1</pre><textarea id="code" aria-label="Редактор Python" spellcheck="false" autocorrect="off" autocapitalize="off" maxlength="16000" wrap="off"></textarea></div></section>
+<div class="right">
+<section class="card"><div class="bar"><label for="stdin">Входные данные</label><small>1 строка для каждого input()</small></div><textarea id="stdin" spellcheck="false" autocapitalize="off" maxlength="8000" placeholder="Например:&#10;12&#10;5"></textarea></section>
+<section class="card"><div class="bar"><b>Результат</b><small>stdout / ошибки</small></div><pre id="output" aria-label="Результат программы" tabindex="0"></pre></section>
+</div></div>
+<p class="status" id="status" role="status">Нажми «Запустить». При первом запуске загрузится Python.</p>
+<div class="tip"><b>Подсказка:</b> ввод для <code>input()</code> напиши заранее в правом поле, каждое значение на новой строке. Работают переменные, условия, циклы, функции, строки, списки и встроенные функции Python. Код и вывод остаются в этой вкладке, оценки не выставляются.</div>
+</main>
+<script>
+'use strict';
+const by=id=>document.getElementById(id);
+const code=by('code'),stdin=by('stdin'),output=by('output'),status=by('status'),run=by('runBtn'),stop=by('stopBtn'),example=by('example');
+const examples={
+ hello:['name = input("Как тебя зовут? ")\nprint("Привет,", name)', 'Саша'],
+ minimum:['a = int(input())\nb = int(input())\nif a >= b:\n    hi = a\n    lo = b\nelse:\n    hi = b\n    lo = a\nprint("Минимум:", lo)\nprint("Максимум:", hi)', '12\n5'],
+ loop:['n = int(input())\nfor i in range(1, n + 1):\n    print(i, i ** 2)', '5'],
+ condition:['x = int(input())\nif x % 2 == 0:\n    print("Чётное")\nelse:\n    print("Нечётное")','7'],blank:['','']
+};
+function lines(){by('lines').textContent=code.value.split('\n').map((_,i)=>i+1).join('\n');by('lines').scrollTop=code.scrollTop;}
+function fill(key){const e=examples[key];if(!e)return;code.value=e[0];stdin.value=e[1];lines();output.textContent='';message('Готов к запуску.');}
+function message(text,tone=''){status.textContent=text;status.dataset.tone=tone;}
+function append(text){if(output.textContent.length>=20000)return;output.textContent+=String(text).slice(0,20000-output.textContent.length);output.scrollTop=output.scrollHeight;}
+code.addEventListener('input',lines);code.addEventListener('scroll',()=>by('lines').scrollTop=code.scrollTop);
+code.addEventListener('keydown',e=>{
+ if(e.key==='Tab'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();const a=code.selectionStart,b=code.selectionEnd;
+   if(e.shiftKey){const from=code.value.lastIndexOf('\n',a-1)+1;const prefix=code.value.slice(from).match(/^ {1,4}/)?.[0]||'';if(prefix){code.setRangeText('',from,from+prefix.length,'preserve');}}
+   else code.setRangeText('    ',a,b,'end');lines();}
+ if(e.key==='Enter'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){const a=code.selectionStart,b=code.selectionEnd;const current=code.value.slice(code.value.lastIndexOf('\n',a-1)+1,a);const indent=current.match(/^\s*/)?.[0]||'';e.preventDefault();code.setRangeText('\n'+indent+(current.trimEnd().endsWith(':')?'    ':''),a,b,'end');lines();}
+});
+addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();if(!run.disabled)run.click();}});
+example.addEventListener('change',()=>{if(!example.value)return;if(code.value.trim()&&!confirm('Заменить текущий код выбранным примером?')){example.value='';return;}fill(example.value);example.value='';code.focus();});
+by('clearBtn').onclick=()=>{output.textContent='';};
+by('copyBtn').onclick=async()=>{try{await navigator.clipboard.writeText(code.value);message('Код скопирован.','ok');}catch{code.focus();code.select();message('Код выделен. Нажми Ctrl+C.');}};
+
+function workerMain(){
+ const CDN='https://cdn.jsdelivr.net/pyodide/v0.29.3/full/';
+ let runtime=null,execute=null,busy=false,active=0;
+ let remaining=16000,buffer='',truncated=false,decoder=new TextDecoder();
+ function send(type,extra={}){self.postMessage({type,id:active,...extra});}
+ function flush(){if(buffer){send('output',{text:buffer});buffer='';}}
+ function write(bytes){
+   if(remaining>0){const part=bytes.subarray(0,Math.min(remaining,bytes.length));remaining-=part.length;buffer+=decoder.decode(part,{stream:true});if(buffer.length>=768)flush();}
+   if(remaining===0&&!truncated){truncated=true;buffer+=decoder.decode();buffer+='\n[Вывод ограничен 16 КБ]\n';flush();}
+   return bytes.length;
+ }
+ async function init(){
+   importScripts(CDN+'pyodide.js');
+   runtime=await loadPyodide({indexURL:CDN,stdout:()=>{},stderr:()=>{}});
+   runtime.runPython(`
+import ast as _ast
+import builtins as _builtins
+import traceback as _traceback
+import json as _json
+_allowed_names = """abs all any ascii bin bool bytes bytearray chr complex dict divmod enumerate filter float format frozenset hex input int isinstance issubclass iter len list map max min next oct ord pow print range repr reversed round set slice sorted str sum tuple zip Exception BaseException ValueError TypeError ZeroDivisionError IndexError KeyError NameError AssertionError EOFError RuntimeError StopIteration""".split()
+def _mt_execute(source):
+    try:
+        tree = _ast.parse(source, filename="main.py", mode="exec")
+        for node in _ast.walk(tree):
+            if isinstance(node, (_ast.Import, _ast.ImportFrom)):
+                raise ValueError(f"Строка {node.lineno}: импорт библиотек пока отключён. Используй обычный Python.")
+            if isinstance(node, _ast.Name) and node.id in {"__import__", "eval", "exec", "compile", "open", "globals", "locals", "vars", "getattr", "setattr", "delattr", "breakpoint"}:
+                raise ValueError(f"Строка {node.lineno}: эта функция недоступна в учебном режиме.")
+            if isinstance(node, _ast.Attribute) and node.attr.startswith("_"):
+                raise ValueError(f"Строка {node.lineno}: внутренние атрибуты недоступны.")
+        scope = {"__builtins__": {name: getattr(_builtins, name) for name in _allowed_names}, "__name__": "__main__"}
+        exec(compile(tree, "main.py", "exec"), scope)
+        return _json.dumps({"ok": True}, ensure_ascii=False)
+    except BaseException as e:
+        tb = e.__traceback__
+        while tb and tb.tb_frame.f_code.co_filename != "main.py":
+            tb = tb.tb_next
+        msg = "".join(_traceback.format_exception(type(e), e, tb))
+        if isinstance(e, EOFError):
+            msg += "\\nНе хватило входных данных: добавь ещё строку в поле «Входные данные»."
+        return _json.dumps({"ok": False, "error": msg}, ensure_ascii=False)
+`);
+   execute=runtime.globals.get('_mt_execute');
+   send('ready');
+ }
+ self.onmessage=async e=>{
+   const d=e.data;if(d?.type!=='run'||busy||!runtime||!execute)return;
+   busy=true;active=d.id;remaining=16000;buffer='';truncated=false;decoder=new TextDecoder();
+   try{
+     const values=String(d.input).replace(/\r\n?/g,'\n').split('\n');let i=0;
+     if(values.length===1&&values[0]==='')values.length=0;
+     else if(values.at(-1)==='')values.pop();
+     runtime.setStdin({stdin:()=>values[i++]??null});
+     runtime.setStdout({write});runtime.setStderr({write});
+     send('started');
+     const result=JSON.parse(execute(String(d.code)));
+     if(!truncated)buffer+=decoder.decode();flush();
+     send('done',result);
+   }catch(err){flush();send('done',{ok:false,error:String(err?.message||err).slice(0,4000)});}
+   finally{busy=false;}
+ };
+ init().catch(err=>send('fatal',{error:'Не удалось загрузить Python. Проверь интернет и попробуй снова.'}));
+}
+function runnerMain(workerBody){
+ let worker=null,ready=false,current=null,timer=null;
+ function tell(type,detail={}){parent.postMessage({mtPython:true,type,id:current?.id??0,...detail},'*');}
+ function reset(){clearTimeout(timer);timer=null;if(worker)worker.terminate();worker=null;ready=false;}
+ function finish(type,detail={}){tell(type,detail);current=null;clearTimeout(timer);timer=null;}
+ function startWorker(){
+   const blobURL=URL.createObjectURL(new Blob(['('+workerBody+')()'],{type:'text/javascript'}));
+   try{worker=new Worker(blobURL);}finally{URL.revokeObjectURL(blobURL);}
+   worker.onmessage=e=>{
+     const d=e.data;if(!d||!current)return;
+     if(d.type==='ready'){ready=true;clearTimeout(timer);worker.postMessage({type:'run',...current});timer=setTimeout(()=>{reset();finish('timeout',{error:'Программа выполнялась слишком долго (8 секунд). Проверь условия выхода из циклов.'});},8000);tell('started');return;}
+     if(d.type==='fatal'){reset();finish('failed',{error:d.error});return;}
+     if(d.id!==current.id)return;
+     if(d.type==='output')tell('output',{text:String(d.text).slice(0,17000)});
+     if(d.type==='started'){tell('started');}
+     if(d.type==='done')finish('done',{ok:!!d.ok,error:String(d.error||'').slice(0,5000)});
+   };
+   worker.onerror=()=>{reset();if(current)finish('failed',{error:'Исполнитель Python недоступен. Проверь интернет и браузер.'});};
+ }
+ addEventListener('message',e=>{
+   if(e.source!==parent||!e.data?.mtPython)return;
+   const d=e.data;
+   if(d.type==='stop'){if(current){reset();finish('stopped');}return;}
+   if(d.type!=='run'||current||typeof d.code!=='string'||d.code.length>16000||typeof d.input!=='string'||d.input.length>8000||!Number.isSafeInteger(d.id))return;
+   current={id:d.id,code:d.code,input:d.input};
+   try{
+     if(ready&&worker){worker.postMessage({type:'run',...current});timer=setTimeout(()=>{reset();finish('timeout',{error:'Программа выполнялась слишком долго (8 секунд). Проверь условия выхода из циклов.'});},8000);tell('started');}
+     else{tell('loading');startWorker();timer=setTimeout(()=>{reset();finish('failed',{error:'Python не загрузился за 60 секунд. Проверь соединение и попробуй ещё раз.'});},60000);}
+   }catch(err){reset();finish('failed',{error:'Браузер не смог открыть безопасный исполнитель Python. Попробуй обновить страницу.'});}
+ });
+ tell('frame-ready');
+}
+let frame=null,frameReady=false,active=0,pending=null,watchdog=null;
+function setup(){
+ const f=document.createElement('iframe');f.hidden=true;f.title='Изолированный исполнитель Python';f.setAttribute('sandbox','allow-scripts');
+ const csp="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; connect-src https://cdn.jsdelivr.net; worker-src blob:; child-src blob:; base-uri 'none'; form-action 'none'";
+ f.srcdoc='<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+csp+'"><script>('+runnerMain.toString()+')('+JSON.stringify(workerMain.toString())+')<\/script>';
+ frame=f;frameReady=false;document.body.append(f);
+}
+function removeFrame(){if(frame)frame.remove();frame=null;frameReady=false;}
+function busy(on){run.disabled=example.disabled=on;stop.disabled=!on;code.readOnly=stdin.readOnly=on;}
+function end(text,tone){clearTimeout(watchdog);watchdog=null;pending=null;busy(false);message(text,tone);}
+function submitPending(){if(frameReady&&pending)frame.contentWindow.postMessage({mtPython:true,type:'run',...pending},'*');}
+window.addEventListener('message',e=>{
+ if(!frame||e.source!==frame.contentWindow||!e.data?.mtPython)return;const d=e.data;
+ if(d.type==='frame-ready'){frameReady=true;submitPending();return;}
+ if(!pending||d.id!==pending.id)return;
+ if(d.type==='loading'){message('Загружается Python. Это может занять несколько секунд…');}
+ if(d.type==='started'){message('Программа выполняется…');}
+ if(d.type==='output'){append(d.text);}
+ if(d.type==='done'){if(!d.ok){append((output.textContent?'\n':'')+d.error);end('Программа завершилась с ошибкой.','error');}else{end('Программа выполнена.','ok');}}
+ if(d.type==='stopped')end('Выполнение остановлено.','error');
+ if(d.type==='timeout'||d.type==='failed'){append((output.textContent?'\n':'')+d.error);end(d.error,'error');}
+});
+run.onclick=()=>{if(!code.value.trim()){message('Напиши хотя бы одну строку кода.','error');return;}output.textContent='';pending={id:++active,code:code.value,input:stdin.value};busy(true);message('Подготовка Python…');if(!frame)setup();submitPending();watchdog=setTimeout(()=>{removeFrame();end('Не удалось получить ответ от исполнителя. Проверь соединение.','error');},70000);};
+stop.onclick=()=>{if(!pending)return;removeFrame();end('Выполнение остановлено.','error');};
+addEventListener('pagehide',removeFrame);
+fill('minimum');
+</script>
+</body></html>
