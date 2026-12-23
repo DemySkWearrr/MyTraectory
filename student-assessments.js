@@ -422,7 +422,7 @@
   function assessment7b(host,demo=false){
     const sid=user?.id, level='basic';
     const state={dirty:false,timer:null,alive:true};custom7b=state;
-    state.dispose=()=>{state.alive=false;clearInterval(state.timer);};
+    state.dispose=()=>{state.onDispose?.();state.alive=false;clearInterval(state.timer);};
     const active=()=>state.alive&&host.isConnected&&user?.id===sid&&user?.role==='student';
     const heading=el('h2','','Проверочная · Кодирование и алгоритмы');
     const status=el('p','mt-assessment-intro','Загрузка статуса…');status.setAttribute('role','status');
@@ -433,7 +433,7 @@
       const when=el('h3','','23 декабря, 14:30 МСК');
       const countdown=el('strong','','');countdown.style.fontSize='clamp(22px,6vw,36px)';
       const wait=el('div','mt-assessment-card');wait.style.display='grid';
-      wait.append(el('span','mt-assessment-kicker','ДО НАЧАЛА'),when,countdown,el('p','mt-assessment-intro','12 заданий · 1 балл за каждый верный ответ. Подготовка доступна уже сейчас.'));
+      wait.append(el('span','mt-assessment-kicker','ДО НАЧАЛА'),when,countdown,el('p','mt-assessment-intro','6 заданий · 1 балл за каждый верный ответ. Подготовка доступна уже сейчас.'));
       content.append(wait,practicePanel7b(level));
       status.textContent=demo?'Режим демонстрации: результаты не сохраняются.':'Проверочная ещё закрыта · 7Б.';
       const remaining=()=>Math.max(0,opens7b-(Date.now()+delta));
@@ -450,13 +450,13 @@
       phase='ready';clearInterval(state.timer);content.replaceChildren();
       status.textContent='Работа доступна · 7Б.';
       const card=el('div','mt-assessment-card');card.style.display='grid';
-      card.append(el('strong','','12 заданий · одна попытка'),el('p','mt-assessment-intro','Выбери один ответ на каждый вопрос. Порядок вопросов и вариантов индивидуальный. Можно сохранять черновик, сдача окончательная.'));
+      card.append(el('strong','','6 заданий · одна попытка'),el('p','mt-assessment-intro','Выбери один ответ на каждый вопрос. Порядок вопросов и вариантов индивидуальный. По одному вопросу на экране. Если закрыть или свернуть страницу либо переключить вкладку на 7 секунд или больше, при возвращении текущий вопрос будет заменён. Остальные ответы сохраняются.'));
       const start=button(data.started?'Продолжить работу':'Начать проверочную',async()=>{
         start.disabled=true;status.textContent='Открываю работу…';
         try{
           const result=await call7b('start');if(!active())return;
           if(result.submitted||result.state!=='open')return handleStatus(result);
-          if(!Array.isArray(result.tasks)||result.tasks.length!==12)throw Error('tasks');
+          if(!Array.isArray(result.tasks)||result.tasks.length!==6)throw Error('tasks');
           exam(result);
         }catch{if(active()){status.textContent='Не удалось открыть. Попробуй ещё раз.';start.disabled=false;}}
       },'');card.append(start);content.append(card);
@@ -482,46 +482,88 @@
     }
     function exam(data){
       phase='exam';clearInterval(state.timer);content.replaceChildren();
-      status.textContent='Проверочная началась. 1 правильный ответ = 1 балл.';
-      const answers={...(data.answers||{})},tasks=data.tasks;
+      status.textContent='6 заданий · 1 балл за каждый верный ответ. Если уйти со страницы на 7 секунд, текущий вопрос изменится.';
+      const key='mt:7b:20261223:'+sid;
+      let local={};
+      try{local=JSON.parse(localStorage.getItem(key)||'{}')||{};}catch{}
+      let tasks=data.tasks, answers={...(data.answers||{})}, index=Math.max(0,Math.min(5,Number.isInteger(local.index)?local.index:0));
+      for(const q of tasks){const v=local.answers?.[q.id];if(q.options.some(o=>o.id===v))answers[q.id]=v;}
+      let away=local.away||null,busy=false,finished=false;
+      // Only a recorded departure can trigger a replacement; never a periodic timer.
+      const persist=()=>{try{localStorage.setItem(key,JSON.stringify({index,answers,away}));}catch{}};
+      const clear=()=>{try{localStorage.removeItem(key);}catch{}};
       const progress=el('p','','');progress.setAttribute('role','status');
-      const refreshCount=()=>progress.textContent='Ответы: '+Object.keys(answers).length+' из '+tasks.length;
       const feedback=el('p','');feedback.setAttribute('role','status');
       const form=el('div','mt-assessment-hub');
-      content.append(progress,form);
-      tasks.forEach((q,i)=>{
-        const card=el('fieldset','mt-assessment-card');card.style.display='grid';card.style.gap='8px';card.style.margin='0';
-        const title=el('legend','mt-assessment-type','Задание '+(i+1)+' · '+q.topic);const prompt=el('p','',q.prompt);prompt.style.whiteSpace='pre-wrap';
-        card.append(title,prompt);
-        for(const opt of q.options){
-          const line=el('label','');line.style.display='flex';line.style.alignItems='start';line.style.gap='10px';line.style.cursor='pointer';
-          const input=el('input');input.type='radio';input.name='grade7b-'+q.id;input.value=opt.id;input.checked=answers[q.id]===opt.id;input.style.width='auto';input.style.marginTop='4px';
-          input.addEventListener('change',()=>{answers[q.id]=opt.id;state.dirty=true;refreshCount();});
-          const label=el('span','',opt.text);label.style.whiteSpace='pre-wrap';line.append(input,label);card.append(line);
-        }
-        form.append(card);
-      });
+      const nav=el('div','mt-assessment-filters');
       const row=el('div','mt-assessment-filters');
       const save=button('Сохранить черновик',()=>send(false));
       const submit=button('Сдать работу',()=>send(true),'');
-      row.append(save,submit);content.append(row,feedback);refreshCount();
-      let busy=false;
+      const retry=button('Продолжить проверочную',()=>void returned());retry.hidden=true;
+      row.append(save,submit,retry);content.append(progress,nav,form,row,feedback);
+      const locked=()=>busy||!!away;
+      function draw(){
+        const q=tasks[index];nav.replaceChildren();form.replaceChildren();
+        progress.textContent='Задание '+(index+1)+' из 6 · Ответы: '+Object.keys(answers).length+' из 6';
+        for(const [i,t] of tasks.entries()){
+          const b=button(String(i+1)+(answers[t.id]?' ✓':''),()=>{if(locked())return;index=i;persist();draw();},i===index?'':'secondary');
+          b.disabled=locked();b.setAttribute('aria-current',i===index?'step':'false');nav.append(b);
+        }
+        const card=el('fieldset','mt-assessment-card');card.style.display='grid';card.style.gap='8px';card.style.margin='0';
+        card.append(el('legend','mt-assessment-type','Задание '+(index+1)+' · '+q.topic));
+        const prompt=el('p','',q.prompt);prompt.style.whiteSpace='pre-wrap';card.append(prompt);
+        for(const opt of q.options){
+          const line=el('label','');line.style.display='flex';line.style.alignItems='start';line.style.gap='10px';line.style.cursor='pointer';
+          const input=el('input');input.type='radio';input.name='grade7b-'+q.id;input.value=opt.id;input.checked=answers[q.id]===opt.id;input.style.width='auto';input.disabled=locked();
+          input.addEventListener('change',()=>{if(locked())return;answers[q.id]=opt.id;state.dirty=true;persist();draw();});
+          const label=el('span','',opt.text);label.style.whiteSpace='pre-wrap';line.append(input,label);card.append(line);
+        }
+        const next=button('Следующее задание →',()=>{if(!locked()&&index<5){index++;persist();draw();}});next.disabled=locked()||index===5;
+        const prev=button('← Предыдущее',()=>{if(!locked()&&index>0){index--;persist();draw();}});prev.disabled=locked()||index===0;
+        form.append(card,prev,next);
+        save.disabled=submit.disabled=locked();
+      }
+      function departed(){
+        if(finished||phase!=='exam'||away)return;
+        away={at:Date.now(),id:tasks[index].id,event:String(Date.now())+'-'+Math.random().toString(36).slice(2)};
+        persist();
+      }
+      async function returned(){
+        if(!active()||finished||!away||busy||document.hidden)return;
+        const record=away,elapsed=Date.now()-record.at;
+        if(!Number.isFinite(elapsed)||elapsed<7000){away=null;persist();draw();return;}
+        busy=true;retry.hidden=true;feedback.textContent='Обновляю текущее задание…';draw();
+        try{
+          const d=await call7b('replace',{task_id:record.id,event_id:record.event,away_ms:elapsed,answers});
+          if(!active())return;
+          if(d.submitted||d.state!=='open'){finished=true;clear();cleanup();handleStatus(d);return;}
+          if(!Array.isArray(d.tasks)||d.tasks.length!==6||!d.answers)throw Error('variant');
+          tasks=d.tasks;answers={...d.answers};away=null;state.dirty=false;persist();
+          feedback.textContent=d.replaced?'Текущее задание заменено. Остальные ответы сохранены.':'Проверочная восстановлена.';
+        }catch{if(active()){feedback.textContent='Не удалось обновить задание. Ответы сохранены на этом устройстве. Повтори попытку.';retry.hidden=false;}}
+        finally{busy=false;if(active()&&!finished)draw();}
+      }
+      function visibility(){if(document.hidden)departed();else void returned();}
+      const onHide=()=>departed(), onShow=()=>void returned();
+      function cleanup(){document.removeEventListener('visibilitychange',visibility);window.removeEventListener('pagehide',onHide);window.removeEventListener('pageshow',onShow);state.onDispose=null;}
+      document.addEventListener('visibilitychange',visibility);window.addEventListener('pagehide',onHide);window.addEventListener('pageshow',onShow);
+      state.onDispose=()=>{if(!finished)departed();cleanup();};
       async function send(final){
-        if(busy||!active())return;
-        if(final&&!confirm((Object.keys(answers).length<12?'Не на все вопросы дан ответ. ':'')+'Сдать работу окончательно?'))return;
-        busy=true;save.disabled=submit.disabled=true;
-        const inputs=[...form.querySelectorAll('input')];inputs.forEach(x=>x.disabled=true);
-        feedback.textContent='Сохраняю…';
+        if(locked()||!active())return;
+        if(final&&!confirm((Object.keys(answers).length<6?'Не на все вопросы дан ответ. ':'')+'Сдать работу окончательно?'))return;
+        busy=true;draw();feedback.textContent='Сохраняю…';
         try{
           const d=await call7b(final?'submit':'save',answers);
           if(!active())return;
-          if(d.submitted){state.dirty=false;handleStatus(d);return;}
+          if(d.submitted){finished=true;clear();cleanup();state.dirty=false;handleStatus(d);return;}
           if(d.state==='closed'){feedback.textContent='Приём закрыт. Эти изменения не сохранены.';return;}
           if(!d.answers)throw Error('save');
           state.dirty=false;feedback.textContent='Черновик сохранён.';
         }catch{if(active())feedback.textContent='Сохранение не удалось. Ответы остались на экране, попробуй снова.';}
-        finally{busy=false;save.disabled=submit.disabled=false;inputs.forEach(x=>x.disabled=false);}
+        finally{busy=false;if(active()&&!finished){draw();if(away&&!document.hidden)void returned();}}
       }
+      persist();draw();
+      if(document.hidden)departed();else if(away)void returned();
     }
     if(demo)showWaiting({state:'locked'});else void refresh();
   }
@@ -541,7 +583,7 @@
         button('Посмотреть задания',()=>teacher7b(host,'preview-basic')));
       if(data.state==='open')buttons.append(button('Завершить приём',()=>{if(confirm('Закрыть приём ответов 7Б класса?'))void teacher7b(host,'close');}));
       if(data.state==='closed')buttons.append(button('Возобновить приём',()=>{if(confirm('Возобновить приём 7Б класса?'))void teacher7b(host,'resume');}));
-      details.append(el('p','mt-assessment-intro','Шкала: 10–12 = 5; 8–9 = 4; 6–7 = 3; 0–5 = 2. В электронный журнал оценки не отправляются.'));
+      details.append(el('p','mt-assessment-intro','Шкала: 5–6 = 5; 4 = 4; 3 = 3; 0–2 = 2. В электронный журнал оценки не отправляются.'));
       function renderQuestions(target,tasks,answers){
         for(const [i,q] of (tasks||[]).entries()){
           const card=el('div','mt-assessment-card');card.style.display='grid';
@@ -562,7 +604,7 @@
         if(!data.results.length)details.append(el('p','mt-assessment-intro','Работ пока нет.'));
         for(const r of data.results){
           const card=el('details','mt-assessment-card');card.style.display='block';
-          card.append(el('summary','',r.name+' · '+label7b[r.level]+' · '+(r.submitted_at?r.score+'/12 · оценка '+r.grade:'в процессе')));
+          card.append(el('summary','',r.name+' · '+label7b[r.level]+' · '+(r.submitted_at?r.score+'/6 · оценка '+r.grade:'в процессе')));
           if(r.submitted_at)renderQuestions(card,r.tasks,r.answers);details.append(card);
         }
       }
