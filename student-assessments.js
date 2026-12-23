@@ -6,8 +6,8 @@
       audience:p=>p.classNumber===8&&p.classLetter==='b', status:()=>grade8bCall('status'), run:()=>grade8bStudent()},
     {key:'10', kind:'Проверочная', title:'Алгоритмы и программирование', scope:'10 класс · углублённый уровень', button:'studentGrade10Tab', view:'studentGrade10View',
       audience:p=>p.classNumber===10&&p.studyLevel==='advanced', status:()=>grade10Call('status'), run:()=>grade10Student()},
-    {key:'11', kind:'Проверочная', title:'Информатика · пройденные темы', scope:'11 класс · база и углубление',
-      audience:p=>p.classNumber===11&&['basic','advanced'].includes(p.studyLevel), status:()=>call11('status'), custom:true},
+    {key:'11', kind:'Проверочная', title:'Информатика · пройденные темы', scope:'11 класс · углублённый уровень',
+      audience:p=>p.classNumber===11&&p.studyLevel==='advanced', status:()=>call11('status'), custom:true},
     {key:'7b',kind:'Проверочная',title:'Кодирование и алгоритмы',scope:'7Б класс',audience:p=>p.classNumber===7&&String(p.classLetter).toLowerCase()==='b',status:()=>call7b('status'),custom:true},
   ];
   const byId=id=>document.getElementById(id);
@@ -222,7 +222,7 @@
       const when=el('h3','','23 декабря, 12:30 МСК');
       const countdown=el('strong','','');countdown.style.fontSize='clamp(22px,6vw,36px)';
       const wait=el('div','mt-assessment-card');wait.style.display='grid';
-      wait.append(el('span','mt-assessment-kicker','ДО НАЧАЛА'),when,countdown,el('p','mt-assessment-intro','12 заданий · 1 балл за каждый верный ответ. Подготовка доступна уже сейчас.'));
+      wait.append(el('span','mt-assessment-kicker','ДО НАЧАЛА'),when,countdown,el('p','mt-assessment-intro','8 заданий · 40 минут на работу (около 5 минут на задание). Подготовка доступна уже сейчас.'));
       content.append(wait,practicePanel11(level));
       status.textContent=demo?'Режим демонстрации: результаты не сохраняются.':'Проверочная ещё закрыта · '+(label11[level]||'базовый')+' уровень.';
       const remaining=()=>Math.max(0,opens11-(Date.now()+delta));
@@ -239,13 +239,13 @@
       phase='ready';clearInterval(state.timer);content.replaceChildren();
       status.textContent='Работа доступна · '+(label11[data.level||level]||'базовый')+' уровень.';
       const card=el('div','mt-assessment-card');card.style.display='grid';
-      card.append(el('strong','','12 заданий · одна попытка'),el('p','mt-assessment-intro','Выбери один ответ на каждый вопрос. Порядок вопросов и вариантов индивидуальный. Можно сохранять черновик, сдача окончательная.'));
+      card.append(el('strong','','8 заданий · 40 минут · одна попытка'),el('p','mt-assessment-intro','Выбери один ответ на каждый вопрос. Задания из восьми тем, вариант формируется индивидуально. Можно сохранять черновик, сдача окончательная.'));
       const start=button(data.started?'Продолжить работу':'Начать проверочную',async()=>{
         start.disabled=true;status.textContent='Открываю работу…';
         try{
           const result=await call11('start');if(!active())return;
           if(result.submitted||result.state!=='open')return handleStatus(result);
-          if(!Array.isArray(result.tasks)||result.tasks.length!==12)throw Error('tasks');
+          if(!Array.isArray(result.tasks)||result.tasks.length!==8)throw Error('tasks');
           exam(result);
         }catch{if(active()){status.textContent='Не удалось открыть. Попробуй ещё раз.';start.disabled=false;}}
       },'');card.append(start);content.append(card);
@@ -297,7 +297,7 @@
       let busy=false;
       async function send(final){
         if(busy||!active())return;
-        if(final&&!confirm((Object.keys(answers).length<12?'Не на все вопросы дан ответ. ':'')+'Сдать работу окончательно?'))return;
+        if(final&&!confirm((Object.keys(answers).length<tasks.length?'Не на все вопросы дан ответ. ':'')+'Сдать работу окончательно?'))return;
         busy=true;save.disabled=submit.disabled=true;
         const inputs=[...form.querySelectorAll('input')];inputs.forEach(x=>x.disabled=true);
         feedback.textContent='Сохраняю…';
@@ -325,13 +325,12 @@
     try{
       const data=await call11(action);
       if(generation!==teacher11Epoch||host.classList.contains('hidden')||user?.role!=='teacher')return;
-      status.textContent=({locked:'Откроется автоматически 23 декабря в 12:30 МСК. Тренировка уже доступна.',open:'Проверочная открыта для обоих уровней.',closed:'Приём завершён.'})[data.state];
+      status.textContent=({locked:'Откроется автоматически 23 декабря в 12:30 МСК. Тренировка уже доступна.',open:'Проверочная открыта для углублённого уровня.',closed:'Приём завершён.'})[data.state];
       buttons.append(button('Сданные работы',()=>teacher11(host,'results')),
-        button('Пример · база',()=>teacher11(host,'preview-basic')),
         button('Пример · углубление',()=>teacher11(host,'preview-advanced')));
       if(data.state==='open')buttons.append(button('Завершить приём',()=>{if(confirm('Закрыть приём ответов 11 класса?'))void teacher11(host,'close');}));
       if(data.state==='closed')buttons.append(button('Возобновить приём',()=>{if(confirm('Возобновить приём 11 класса?'))void teacher11(host,'resume');}));
-      details.append(el('p','mt-assessment-intro','Шкала: 10–12 = 5; 8–9 = 4; 6–7 = 3; 0–5 = 2. В электронный журнал оценки не отправляются.'));
+      details.append(el('p','mt-assessment-intro','Шкала: 7–8 = 5; 6 = 4; 4–5 = 3; 0–3 = 2. В электронный журнал оценки не отправляются.'));
       function renderQuestions(target,tasks,answers){
         for(const [i,q] of (tasks||[]).entries()){
           const card=el('div','mt-assessment-card');card.style.display='grid';
@@ -352,7 +351,7 @@
         if(!data.results.length)details.append(el('p','mt-assessment-intro','Работ пока нет.'));
         for(const r of data.results){
           const card=el('details','mt-assessment-card');card.style.display='block';
-          card.append(el('summary','',r.name+' · '+label11[r.level]+' · '+(r.submitted_at?r.score+'/12 · оценка '+r.grade:'в процессе')));
+          card.append(el('summary','',r.name+' · '+label11[r.level]+' · '+(r.submitted_at?r.score+'/8 · оценка '+r.grade:'в процессе')));
           if(r.submitted_at)renderQuestions(card,r.tasks,r.answers);details.append(card);
         }
       }
