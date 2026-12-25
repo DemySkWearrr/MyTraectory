@@ -23,7 +23,12 @@
       <section class="mt-panel"><span class="mt-chip">БЕЗОПАСНОСТЬ</span><h2>Пароль</h2><p>При смене понадобится текущий пароль.</p><button id="mtPasswordOpen" class="secondary" type="button">Сменить пароль</button></section></div>
     </section>
     <section id="mtAssessPane" class="mt-pane" aria-label="Промежуточный контроль" hidden></section>
-    <section id="mtTrainersPane" class="mt-pane" aria-label="Тренажёры" hidden><div class="mt-panel"><div class="mt-section-head"><div><p class="mt-eyebrow">ПРАКТИКА</p><h1>Тренажёры</h1><p class="small">Тренируйся без оценок и отправки кода учителю.</p></div><a class="secondary" href="python-trainer.html?v=20261222" target="_blank" rel="noopener">Открыть отдельно ↗</a></div><div id="mtTrainersFrame"></div></div></section>
+    <section id="mtTrainersPane" class="mt-pane" aria-label="Тренажёры" hidden><div class="mt-panel"><div class="mt-section-head"><div><p class="mt-eyebrow">ПРАКТИКА</p><h1>Тренажёры</h1><p class="small">Учись и создавай без оценок. Работы творческих редакторов остаются на устройстве.</p></div></div>
+      <div class="mt-trainer-grid">
+        <article class="mt-trainer-card"><div class="mt-trainer-art mt-art-python" aria-hidden="true">${trainerIcon}<span>01</span></div><p class="mt-eyebrow">ПРОГРАММИРОВАНИЕ</p><h2>Python</h2><p>Пиши код и проверяй его работу прямо здесь.</p><div class="mt-trainer-actions"><button type="button" id="mtOpenPython">Запустить</button><a href="python-trainer.html?v=20261222" target="_blank" rel="noopener">В отдельной вкладке ↗</a></div></article>
+        <article class="mt-trainer-card"><div class="mt-trainer-art mt-art-vector" aria-hidden="true">${ico('<path d="M5 18C5 5 19 5 19 18"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/><path d="M5 8h14M5 5v6M19 5v6"/>')}<span>02</span></div><p class="mt-eyebrow">ДИЗАЙН · 2D</p><h2>Векторная графика</h2><p>Рисуй кистями и пером, редактируй узлы, работай со слоями, цветом и текстурой.</p><div class="mt-trainer-actions"><a class="mt-trainer-open" href="vector-trainer.html?v=20261225-v2" target="_blank" rel="noopener">Открыть редактор ↗</a></div></article>
+        <article class="mt-trainer-card"><div class="mt-trainer-art mt-art-sculpt" aria-hidden="true">${ico('<path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/><path d="m7.5 4.5 9 5v10"/>')}<span>03</span></div><p class="mt-eyebrow">ЦИФРОВАЯ ЛЕПКА · 3D</p><h2>3D-скульптинг</h2><p>Работай с кистями, сеткой и локальными участками модели. Лепи, сглаживай и экспортируй объёмные формы.</p><div class="mt-trainer-actions"><a class="mt-trainer-open" href="sculpt-trainer.html?v=20261225-v2" target="_blank" rel="noopener">Открыть мастерскую ↗</a></div></article>
+      </div><div id="mtTrainersFrame"></div><p class="small mt-trainer-note">Векторная и 3D-мастерские открываются отдельно, чтобы не замедлять уроки. 3D требует поддержки WebGL. Экспортируй свои проекты перед выходом, особенно на общих компьютерах.</p></div></section>
   `);
   const slot=$('mtTelegramSlot');
   if($('studentTelegramButton'))slot.append($('studentTelegramButton'));
@@ -117,7 +122,7 @@
     $('mtSettingsPane').hidden=mode!=='settings';
     $('mtAssessPane').hidden=mode!=='assessments';
     $('mtTrainersPane').hidden=mode!=='trainers';
-    if(mode==='trainers'&&!$('mtTrainersFrame').querySelector('iframe')){const f=document.createElement('iframe');f.src='python-trainer.html?v=20261222';f.title='Тренажёр Python';f.style.cssText='display:block;width:100%;height:900px;border:0;border-radius:12px;margin-top:16px;background:#181c24';$('mtTrainersFrame').append(f);}
+
     for(const b of $('mtStudentNav').querySelectorAll('button')){
       if(b.dataset.mtGo===mode)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
     }
@@ -133,6 +138,80 @@
       window.scrollTo(0,0);
     }
   }
+  $('mtOpenPython').onclick=()=>{
+    if(!account()||mode!=='trainers')return;
+    const host=$('mtTrainersFrame');
+    if(!host.querySelector('iframe')){
+      const f=document.createElement('iframe');f.src='python-trainer.html?v=20261222';f.title='Тренажёр Python';f.style.cssText='display:block;width:100%;height:900px;border:0;border-radius:12px;margin-top:16px;background:#181c24';host.append(f);
+    }
+    host.scrollIntoView({block:'start',behavior:'smooth'});
+  };
+  const practiceResources={
+    vector:{href:'vector-trainer.html?v=20261225-v2',label:'Векторная мастерская',note:'Создай векторный рисунок: контуры, заливки и геометрические фигуры. Скачай результат как файл, чтобы использовать в проекте.'},
+    sculpt:{href:'sculpt-trainer.html?v=20261225-v2',label:'3D-мастерская',note:'Попробуй базовые приёмы лепки без установки программы: поворот, изменение формы, кисти и сглаживание. Экспортируй модель. Для специальных возможностей Blender или ZBrush используй соответствующую программу.'}
+  };
+  function practiceResource(kind,note){
+    const resource=practiceResources[kind], box=el('aside',null,'mt-lesson-resource');
+    box.dataset.mtPracticeResource=kind;
+    const text=el('div');text.append(el('strong','Попробуй в тренажёрах'),el('p',note||resource.note,'small'));
+    const link=el('a',resource.label+' ↗','mt-trainer-open');
+    link.href=resource.href;link.target='_blank';link.rel='noopener';box.append(text,link);return box;
+  }
+  const sculptPractice={
+    extra_zbrush_bridge01:'Начни со сферы. Вращай камеру, приблизь модель, включи сетку и сравни геометрию со сглаженной поверхностью.',
+    extra_zbrush_l01:'Попробуй добавить и убрать объём кистями. Отмени изменения и сравни результат с исходной сферой.',
+    extra_zbrush_l02:'Слепи голову из крупной формы: сначала силуэт, затем подбородок и щёки. Не переходи к мелким деталям слишком рано.',
+    extra_zbrush_bridge02:'Поверни форму в профиль: проработай силуэт с нескольких сторон, проверь пропорции.',
+    extra_zbrush_l03:'Включи симметрию. Измени одну сторону, сравни отражённую форму и проверь её в профиль.',
+    extra_zbrush_l04:'Выдели локальный участок сетки. Проработай глазницы или нос мелкой кистью, не затрагивая остальную модель.',
+    extra_zbrush_bridge03:'Сформируй крупные массы лица, затем выдели участок и сгладь переходы.',
+    extra_zbrush_l05:'Проверь выделение полигонов: ограничь действие кисти выделенной областью. Сравни лепку с обычной.',
+    extra_zbrush_l06:'Сравни действие лепки и сглаживания на краях формы. Уменьши размер кисти для деталей.',
+    extra_zbrush_bridge04:'Сглаживай крупные поверхности, сохраняя нужные детали. Сравни форму до и после.',
+    extra_zbrush_l07:'Подбери материал и ракурс. Включи сетку, затем верни сплошное отображение и оцени силуэт.',
+    extra_zbrush_l08:'Заверши собственный бюст или персонажа, проверь сетку и экспортируй OBJ. Сохрани также редактируемый проект.'
+  };
+  function resourceForLesson(course,lesson){
+    if(!lesson)return null;
+    if(course==='extra_zbrush')return {kind:'sculpt',note:sculptPractice[lesson.id]||practiceResources.sculpt.note};
+    if(course==='extra_blender'&&['extra_blender_bridge01','extra_blender_l01','extra_blender_bridge02'].includes(lesson.id))return {kind:'sculpt',note:'Потренируй вращение камеры и восприятие объёмной формы в 3D-мастерской. Это упражнение на пространственное мышление, не замена полигональному моделированию Blender.'};
+    if(course==='extra_landing'&&['extra_landing_l03','extra_landing_l06','extra_landing_bridge04'].includes(lesson.id)){
+      const notes={
+        extra_landing_l03:'Создай набор фигур в цветах будущего сайта. Сравни контраст светлого и тёмного текста, подбери единую палитру.',
+        extra_landing_l06:'Нарисуй собственную иконку. Экспортируй SVG и PNG, сравни файлы при увеличении и выбери формат для своего сайта.',
+        extra_landing_bridge04:'Собери оригинальную иллюстрацию из фигур, кривых и текстур. Сохрани проект и экспортируй изображение для лендинга.'
+      };return {kind:'vector',note:notes[lesson.id]};
+    }
+    if(/цветов(?:ая|ые)|кодировани[ея] цвета|графическ(?:их|ие|ого) данных|растровая графика|растрового изображения|векторн(?:ая|ой|ые|ых) график/i.test(lesson.title||''))return {kind:'vector',note:'Собери рисунок из фигур и поменяй их цвета. Экспортируй SVG и PNG, чтобы увидеть отличие векторного изображения от растрового. Расчёт объёма растровых данных выполни отдельно по заданию.'};
+    return null;
+  }
+  const originalLessonRender=renderLesson;
+  renderLesson=function(...args){
+    const result=originalLessonRender.apply(this,args);
+    if(!account())return result;
+    const lesson=studentVisibleCourses()[track]?.lessons.find(x=>x.id===lessonId);
+    const head=$('lessonHeadline'), body=$('lessonContent');
+    if(head&&body){
+      body.querySelectorAll('[data-mt-practice-resource]').forEach(x=>x.remove());
+      const resource=resourceForLesson(track,lesson);
+      if(resource)head.after(practiceResource(resource.kind,resource.note));
+    }
+    return result;
+  };
+  const originalShowcaseRender=renderShowcaseCards;
+  renderShowcaseCards=function(...args){
+    const result=originalShowcaseRender.apply(this,args);
+    if(!account())return result;
+    for(const [key,kind,note] of [
+      ['extra_zbrush','sculpt','Основы лепки можно отработать в браузере без установки ZBrush.'],
+      ['extra_blender','sculpt','Для знакомства с объёмом и вращением модели доступна 3D-мастерская.'],
+      ['extra_landing','vector','Иконки и иллюстрации для лендинга можно сделать в векторной мастерской.']
+    ]){
+      const card=$('showcaseCards').querySelector('[data-showcase-id="'+key+'"]')?.closest('.showcase-card');
+      if(card&&!card.querySelector('[data-mt-practice-resource]'))card.querySelector('.showcase-actions')?.before(practiceResource(kind,note));
+    }
+    return result;
+  };
   function sync(){
     if(syncing)return;syncing=true;
     try{
